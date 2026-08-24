@@ -5,7 +5,7 @@ import { BarChart3, Bell, BookOpen, Boxes, CalendarClock, ChartNoAxesCombined, C
 import { allNavItems, dashboardCards as staticDashboardCards, detailText, getLocationBadge, getStatusClass, getTypeClass, guideContent, labelMap, money, navGroups, reportTypes, roles as staticRoles, productTypes, productTypeLabel, productTypeByPage, randomBarcode } from '@/lib/wms-data'
 import { categoriesApi, dashboardApi, expiryApi, productsApi, barcodeApi, reportsApi, settingsApi, suppliersApi, transactionsApi, usersApi, warehousesApi } from '@/lib/api'
 import { BarcodeScanButton } from '@/components/barcode-scanner'
-import { BarcodeImage, downloadBarcodeLabel } from '@/components/barcode-image'
+import { BarcodeImage, downloadAllBarcodeLabels, downloadBarcodeLabel } from '@/components/barcode-image'
 
 type Product = { id: string; productId: string; name: string; sku: string; barcode: string; category: string; categoryId: string | null; categoryParentId: string | null; unit: string; price: number; stock: number; minStock: number; warehouse: string; warehouseId: string; status: string; type?: string; createdAt?: string }
 type Warehouse = { id: string; name: string; code: string; products: number; value: number }
@@ -28,12 +28,12 @@ const formatTxDate = (value?: string) => {
   return date.toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-function Button({ children, onClick, variant = 'primary', className = '', type = 'button', disabled = false }: { children: React.ReactNode; onClick?: () => void; variant?: 'primary' | 'outline' | 'ghost'; className?: string; type?: 'button' | 'submit'; disabled?: boolean }) {
-  return <button type={type} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 ${variant === 'primary' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : variant === 'outline' ? 'border bg-card text-foreground hover:bg-muted' : 'text-muted-foreground hover:bg-muted hover:text-foreground'} ${className}`}>{children}</button>
+function Button({ children, onClick, variant = 'primary', className = '', type = 'button', disabled = false, title, ariaLabel }: { children: React.ReactNode; onClick?: () => void; variant?: 'primary' | 'outline' | 'ghost'; className?: string; type?: 'button' | 'submit'; disabled?: boolean; title?: string; ariaLabel?: string }) {
+  return <button type={type} disabled={disabled} onClick={onClick} title={title} aria-label={ariaLabel} className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 ${variant === 'primary' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : variant === 'outline' ? 'border bg-card text-foreground hover:bg-muted' : 'text-muted-foreground hover:bg-muted hover:text-foreground'} ${className}`}>{children}</button>
 }
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) { return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${className}`}>{children}</span> }
 function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) { return <div className={`rounded-xl border bg-card ${className}`}>{children}</div> }
-function PageHeader({ title, description, action, onAction }: { title: string; description?: string; action?: string; onAction?: () => void }) { return <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{title}</h1>{description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}</div>{action && <Button onClick={onAction}><Plus className="size-4" />{action}</Button>}</div> }
+function PageHeader({ title, description, action, onAction, extraAction }: { title: string; description?: string; action?: string; onAction?: () => void; extraAction?: React.ReactNode }) { return <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{title}</h1>{description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}</div>{(action || extraAction) && <div className="flex items-center gap-2">{extraAction}{action && <Button onClick={onAction}><Plus className="size-4" />{action}</Button>}</div>}</div> }
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="mt-4 block text-sm font-medium">{label}{children}</label> }
 const inputCls = 'mt-2 h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary'
 
@@ -107,6 +107,18 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
   const go = (key: string) => { setPage(key); setMobileOpen(false); setSearch(''); setBolimFilter(''); setKategoriyaFilter('') }
   const pageTitle = labelMap[page] ?? 'Bosh sahifa'
   const initials = currentUser.username.slice(0, 2).toUpperCase()
+
+  const downloadAllBarcodes = async () => {
+    try {
+      const downloaded = await downloadAllBarcodeLabels(products.map((product) => ({
+        ...product,
+        section: categoriesList.find((category) => category.id === (product.categoryParentId || product.categoryId))?.name,
+      })))
+      notify(downloaded ? 'Barcha shtrix kodlar ZIP faylga yuklandi' : 'Yuklash uchun shtrix kod topilmadi')
+    } catch (e: any) {
+      notify(`Xatolik: ${e?.message ?? 'shtrix kodlar yuklanmadi'}`)
+    }
+  }
 
   const loadData = async () => {
     setLoading(true)
@@ -215,7 +227,7 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
           : page === 'expiry'
           ? <ExpiryPage rows={expiryList} onAdd={() => setModal('expiry')} onDelete={deleteExpiry} />
           : <PageContent page={page} title={pageTitle} products={filteredProducts} transactions={transactionsList} suppliers={suppliersList} users={usersList} expiry={expiryList} categories={categoriesList} search={search} setSearch={setSearch} searchMode={searchMode} setSearchMode={setSearchMode} bolimFilter={bolimFilter} setBolimFilter={setBolimFilter} kategoriyaFilter={kategoriyaFilter} setKategoriyaFilter={setKategoriyaFilter} onProduct={setSelectedProduct} onDeleteProduct={deleteProduct} onAddCategory={() => setModal('category')} onDeleteCategory={deleteCategory}
-              onEditProduct={(p) => { setEditingProduct(p); setModal('product') }}
+              onEditProduct={(p) => { setEditingProduct(p); setModal('product') }} onDownloadAll={downloadAllBarcodes}
               onAction={() => { setEditingProduct(null); setPresetProductType(productTypeByPage[page]); setModal(productLikePages.has(page) ? 'product' : txTypeKey[page] ? 'transaction' : 'simple') }} onNavigate={go} />}
       </main>
     </div>
@@ -412,7 +424,7 @@ function GuidePage({ onNavigate }: { onNavigate: (key: string) => void }) {
   </>
 }
 
-function PageContent({ page, title, products, transactions, suppliers, users, expiry, categories, search, setSearch, searchMode, setSearchMode, bolimFilter, setBolimFilter, kategoriyaFilter, setKategoriyaFilter, onProduct, onDeleteProduct, onEditProduct, onAction, onNavigate, onAddCategory, onDeleteCategory }: { page: string; title: string; products: Product[]; transactions: Transaction[]; suppliers: Supplier[]; users: AppUser[]; expiry: ExpiryRow[]; categories: Category[]; search: string; setSearch: (s: string) => void; searchMode: 'name' | 'id' | 'barcode'; setSearchMode: (m: 'name' | 'id' | 'barcode') => void; bolimFilter: string; setBolimFilter: (s: string) => void; kategoriyaFilter: string; setKategoriyaFilter: (s: string) => void; onProduct: (p: Product) => void; onDeleteProduct: (p: Product) => void; onEditProduct: (p: Product) => void; onAction: () => void; onNavigate: (key: string) => void; onAddCategory: () => void; onDeleteCategory: (category: Category) => void }) {
+function PageContent({ page, title, products, transactions, suppliers, users, expiry, categories, search, setSearch, searchMode, setSearchMode, bolimFilter, setBolimFilter, kategoriyaFilter, setKategoriyaFilter, onProduct, onDeleteProduct, onEditProduct, onDownloadAll, onAction, onNavigate, onAddCategory, onDeleteCategory }: { page: string; title: string; products: Product[]; transactions: Transaction[]; suppliers: Supplier[]; users: AppUser[]; expiry: ExpiryRow[]; categories: Category[]; search: string; setSearch: (s: string) => void; searchMode: 'name' | 'id' | 'barcode'; setSearchMode: (m: 'name' | 'id' | 'barcode') => void; bolimFilter: string; setBolimFilter: (s: string) => void; kategoriyaFilter: string; setKategoriyaFilter: (s: string) => void; onProduct: (p: Product) => void; onDeleteProduct: (p: Product) => void; onEditProduct: (p: Product) => void; onDownloadAll: () => Promise<void>; onAction: () => void; onNavigate: (key: string) => void; onAddCategory: () => void; onDeleteCategory: (category: Category) => void }) {
   const isProductPage = page === 'products' || page === 'inventory' || page === 'ready-products' || page === 'raw-products' || page === 'semi-products' || page === 'available'
   const searchPlaceholder = searchMode === 'id' ? 'Mahsulot ID raqami...' : searchMode === 'barcode' ? 'Shtrix kodni kiriting...' : 'Mahsulot nomi...'
   const productPageDesc: Record<string, string> = {
@@ -423,7 +435,7 @@ function PageContent({ page, title, products, transactions, suppliers, users, ex
     'semi-products': 'Yarim tayyor mahsulotlar ro‘yxati',
     available: 'Qoldig‘i mavjud, hozir sotuvga tayyor mahsulotlar',
   }
-  if (isProductPage) return <><PageHeader title={title} description={productPageDesc[page]} action="Mahsulot qo‘shish" onAction={onAction} /><Card className="overflow-hidden"><div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between md:p-5">
+  if (isProductPage) return <><PageHeader title={title} description={productPageDesc[page]} extraAction={<Button variant="outline" onClick={onDownloadAll} title="Barcha shtrix kodlarni yuklab olish" ariaLabel="Barcha shtrix kodlarni yuklab olish"><Download className="size-4" /></Button>} action="Mahsulot qo‘shish" onAction={onAction} /><Card className="overflow-hidden"><div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between md:p-5">
     <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
       <select value={searchMode} onChange={(e) => setSearchMode(e.target.value as any)} className="h-10 shrink-0 rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary">
         <option value="name">Nom bo‘yicha</option>
