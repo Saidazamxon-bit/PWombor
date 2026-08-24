@@ -40,15 +40,22 @@ export function BarcodeImage({ value, className = '' }: { value: string; classNa
   return <svg ref={svgRef} className={className} />
 }
 
-// Shtrix kod + mahsulot ID va nomini bitta PNG rasm qilib, kompyuterga yuklab beradi
-export async function downloadBarcodeLabel(product: { barcode: string; productId: string; name: string }) {
+// Shtrix kod + mahsulot ID, turi va nomini bitta PNG rasm qilib, kompyuterga yuklab beradi
+export async function downloadBarcodeLabel(product: { barcode: string; productId: string; name: string; type?: string }) {
   if (!product.barcode) return
   await loadJsBarcode()
 
   const barcodeCanvas = document.createElement('canvas')
   window.JsBarcode(barcodeCanvas, product.barcode, { format: 'CODE128', width: 3, height: 70, displayValue: true, fontSize: 18, margin: 10 })
 
-  const headerHeight = 34
+  const typeLabels: Record<string, string> = {
+    tayyor: 'Tayyor mahsulot',
+    xom: 'Xom ashyo',
+    yarim_tayyor: 'Yarim tayyor mahsulot',
+  }
+  const typeLabel = product.type ? (typeLabels[product.type] ?? product.type) : null
+
+  const headerHeight = typeLabel ? 54 : 34
   const composed = document.createElement('canvas')
   composed.width = Math.max(barcodeCanvas.width, 260)
   composed.height = barcodeCanvas.height + headerHeight
@@ -59,8 +66,15 @@ export async function downloadBarcodeLabel(product: { barcode: string; productId
   ctx.fillRect(0, 0, composed.width, composed.height)
   ctx.fillStyle = '#000000'
   ctx.textAlign = 'center'
-  ctx.font = 'bold 15px sans-serif'
-  ctx.fillText(`ID: ${product.productId}  •  ${product.name}`, composed.width / 2, 22)
+  if (typeLabel) {
+    ctx.font = '12px sans-serif'
+    ctx.fillText(typeLabel, composed.width / 2, 18)
+    ctx.font = 'bold 15px sans-serif'
+    ctx.fillText(`ID: ${product.productId}  •  ${product.name}`, composed.width / 2, 38)
+  } else {
+    ctx.font = 'bold 15px sans-serif'
+    ctx.fillText(`ID: ${product.productId}  •  ${product.name}`, composed.width / 2, 22)
+  }
   ctx.drawImage(barcodeCanvas, (composed.width - barcodeCanvas.width) / 2, headerHeight)
 
   const url = composed.toDataURL('image/png')
