@@ -59,6 +59,7 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [presetProductType, setPresetProductType] = useState<string | undefined>(undefined)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [stockProduct, setStockProduct] = useState<Product | null>(null)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [bolimFilter, setBolimFilter] = useState('')
@@ -180,6 +181,28 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
     'Yangi hujjat muvaffaqiyatli yaratildi'
   )
 
+  const saveAvailableStock = (product: Product, remaining: number, action: 'sold' | 'used') => {
+    const quantity = product.stock - remaining
+    if (quantity <= 0) return Promise.resolve()
+    return withNotify(
+      () => transactionsApi.create({
+        type: action === 'sold' ? 'chiqim' : 'hisobdan_chiqarish',
+        productName: product.name,
+        productId: product.id,
+        barcode: product.barcode || undefined,
+        category: product.category,
+        unit: product.unit,
+        price: product.price,
+        qty: quantity,
+        warehouse: product.warehouse,
+        date: new Date().toISOString().slice(0, 10),
+        reference: action === 'sold' ? 'Mavjud mahsulotlar — sotildi' : 'Mavjud mahsulotlar — ishlatildi',
+        reason: action === 'used' ? 'Ishlatildi' : undefined,
+      }),
+      action === 'sold' ? 'Sotilgan mahsulot hisobotga qo‘shildi' : 'Ishlatilgan mahsulot hisobotga qo‘shildi'
+    )
+  }
+
   const saveExpiry = (input: any) => withNotify(() => expiryApi.create(input), 'Partiya qo‘shildi')
   const deleteExpiry = (row: ExpiryRow) => { if (confirm(`"${row.name}" partiyasini o‘chirasizmi?`)) withNotify(() => expiryApi.remove(row.id), 'Partiya o‘chirildi') }
   const toggleUserActive = (u: AppUser) => withNotify(() => usersApi.update({ id: u.id, isActive: !u.active }), 'Foydalanuvchi holati yangilandi')
@@ -226,12 +249,13 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
           ? <UsersPage users={usersList} currentUser={currentUser} onToggleActive={toggleUserActive} onChangeRole={changeUserRole} />
           : page === 'expiry'
           ? <ExpiryPage rows={expiryList} onAdd={() => setModal('expiry')} onDelete={deleteExpiry} />
-          : <PageContent page={page} title={pageTitle} products={filteredProducts} transactions={transactionsList} suppliers={suppliersList} users={usersList} expiry={expiryList} categories={categoriesList} search={search} setSearch={setSearch} searchMode={searchMode} setSearchMode={setSearchMode} bolimFilter={bolimFilter} setBolimFilter={setBolimFilter} kategoriyaFilter={kategoriyaFilter} setKategoriyaFilter={setKategoriyaFilter} onProduct={setSelectedProduct} onDeleteProduct={deleteProduct} onAddCategory={() => setModal('category')} onDeleteCategory={deleteCategory}
+          : <PageContent page={page} title={pageTitle} products={filteredProducts} transactions={transactionsList} suppliers={suppliersList} users={usersList} expiry={expiryList} categories={categoriesList} search={search} setSearch={setSearch} searchMode={searchMode} setSearchMode={setSearchMode} bolimFilter={bolimFilter} setBolimFilter={setBolimFilter} kategoriyaFilter={kategoriyaFilter} setKategoriyaFilter={setKategoriyaFilter} onProduct={setSelectedProduct} onDeleteProduct={deleteProduct} onUpdateAvailableStock={setStockProduct} onAddCategory={() => setModal('category')} onDeleteCategory={deleteCategory}
               onEditProduct={(p) => { setEditingProduct(p); setModal('product') }} onDownloadAll={downloadAllBarcodes}
               onAction={() => { setEditingProduct(null); setPresetProductType(productTypeByPage[page]); setModal(productLikePages.has(page) ? 'product' : txTypeKey[page] ? 'transaction' : 'simple') }} onNavigate={go} />}
       </main>
     </div>
     {selectedProduct && <ProductDrawer product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
+    {stockProduct && <AvailableStockModal product={stockProduct} onClose={() => setStockProduct(null)} onSave={async (remaining, action) => { await saveAvailableStock(stockProduct, remaining, action); setStockProduct(null) }} />}
     {modal === 'warehouse' && <WarehouseModal warehouse={editingWarehouse} onClose={() => { setModal(null); setEditingWarehouse(null) }} onSave={async (input) => { await saveWarehouse(input); setModal(null); setEditingWarehouse(null) }} />}
     {modal === 'product' && <ProductModal warehouses={warehousesList} categories={categoriesList} product={editingProduct} presetType={presetProductType} onClose={() => { setModal(null); setEditingProduct(null); setPresetProductType(undefined) }} onSave={async (input) => { await saveProduct(input); setModal(null); setEditingProduct(null); setPresetProductType(undefined) }} />}
     {modal === 'category' && <CategoryModal categories={categoriesList} onClose={() => setModal(null)} onSave={async (name, parentId) => { await withNotify(() => categoriesApi.create(name, parentId), parentId ? 'Kategoriya qo‘shildi' : 'Bo‘lim qo‘shildi'); setModal(null) }} />}
@@ -424,7 +448,7 @@ function GuidePage({ onNavigate }: { onNavigate: (key: string) => void }) {
   </>
 }
 
-function PageContent({ page, title, products, transactions, suppliers, users, expiry, categories, search, setSearch, searchMode, setSearchMode, bolimFilter, setBolimFilter, kategoriyaFilter, setKategoriyaFilter, onProduct, onDeleteProduct, onEditProduct, onDownloadAll, onAction, onNavigate, onAddCategory, onDeleteCategory }: { page: string; title: string; products: Product[]; transactions: Transaction[]; suppliers: Supplier[]; users: AppUser[]; expiry: ExpiryRow[]; categories: Category[]; search: string; setSearch: (s: string) => void; searchMode: 'name' | 'id' | 'barcode'; setSearchMode: (m: 'name' | 'id' | 'barcode') => void; bolimFilter: string; setBolimFilter: (s: string) => void; kategoriyaFilter: string; setKategoriyaFilter: (s: string) => void; onProduct: (p: Product) => void; onDeleteProduct: (p: Product) => void; onEditProduct: (p: Product) => void; onDownloadAll: () => Promise<void>; onAction: () => void; onNavigate: (key: string) => void; onAddCategory: () => void; onDeleteCategory: (category: Category) => void }) {
+function PageContent({ page, title, products, transactions, suppliers, users, expiry, categories, search, setSearch, searchMode, setSearchMode, bolimFilter, setBolimFilter, kategoriyaFilter, setKategoriyaFilter, onProduct, onDeleteProduct, onUpdateAvailableStock, onEditProduct, onDownloadAll, onAction, onNavigate, onAddCategory, onDeleteCategory }: { page: string; title: string; products: Product[]; transactions: Transaction[]; suppliers: Supplier[]; users: AppUser[]; expiry: ExpiryRow[]; categories: Category[]; search: string; setSearch: (s: string) => void; searchMode: 'name' | 'id' | 'barcode'; setSearchMode: (m: 'name' | 'id' | 'barcode') => void; bolimFilter: string; setBolimFilter: (s: string) => void; kategoriyaFilter: string; setKategoriyaFilter: (s: string) => void; onProduct: (p: Product) => void; onDeleteProduct: (p: Product) => void; onUpdateAvailableStock: (p: Product) => void; onEditProduct: (p: Product) => void; onDownloadAll: () => Promise<void>; onAction: () => void; onNavigate: (key: string) => void; onAddCategory: () => void; onDeleteCategory: (category: Category) => void }) {
   const isProductPage = page === 'products' || page === 'inventory' || page === 'ready-products' || page === 'raw-products' || page === 'semi-products' || page === 'available'
   const searchPlaceholder = searchMode === 'id' ? 'Mahsulot ID raqami...' : searchMode === 'barcode' ? 'Shtrix kodni kiriting...' : 'Mahsulot nomi...'
   const productPageDesc: Record<string, string> = {
@@ -433,7 +457,7 @@ function PageContent({ page, title, products, transactions, suppliers, users, ex
     'ready-products': 'Tayyor mahsulotlar ro‘yxati',
     'raw-products': 'Xom ashyo ro‘yxati',
     'semi-products': 'Yarim tayyor mahsulotlar ro‘yxati',
-    available: 'Qoldig‘i mavjud, hozir sotuvga tayyor mahsulotlar',
+    available: 'Mavjud mahsulotlar qoldig‘ini kiriting va sotilgan yoki ishlatilgan miqdorni hisobotga yuboring',
   }
   if (isProductPage) return <><PageHeader title={title} description={productPageDesc[page]} extraAction={<Button variant="outline" onClick={onDownloadAll} title="Barcha shtrix kodlarni yuklab olish" ariaLabel="Barcha shtrix kodlarni yuklab olish"><Download className="size-4" /></Button>} action="Mahsulot qo‘shish" onAction={onAction} /><Card className="overflow-hidden"><div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between md:p-5">
     <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
@@ -467,6 +491,35 @@ function PageContent({ page, title, products, transactions, suppliers, users, ex
 function GenericTable({ page, title, data, onAction }: { page: string; title: string; data: any[]; onAction: () => void }) {
   const cols = Object.keys(data[0] ?? {}).filter((k) => k !== 'id')
   return <><PageHeader title={title} description={detailText[page]} action={page === 'roles' ? undefined : 'Yangi qo‘shish'} onAction={page === 'roles' ? undefined : onAction} /><Card className="overflow-hidden"><div className="flex items-center justify-between border-b p-4"><div className="relative w-full max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input placeholder="Qidirish..." className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary" /></div></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{cols.map((k) => <th key={k} className="px-5 py-3 font-medium">{k === 'name' ? title.slice(0, -1) : k}</th>)}</tr></thead><tbody>{data.map((row, index) => <tr key={row.id ?? index} className="border-b last:border-0 hover:bg-muted/30">{cols.map((key) => { const value = row[key]; return <td key={key} className="px-5 py-4">{key === 'status' ? <Badge className={getStatusClass(String(value))}>{String(value)}</Badge> : key === 'active' ? <Badge className={value ? 'status-success' : 'status-muted'}>{value ? 'Faol' : 'Faol emas'}</Badge> : key === 'debt' ? money(Number(value)) : String(value)}</td> })}</tr>)}</tbody></table></div>{data.length === 0 && <div className="p-12 text-center text-sm text-muted-foreground">Hozircha ma’lumot yo‘q</div>}</Card></>
+}
+
+function AvailableStockModal({ product, onClose, onSave }: { product: Product; onClose: () => void; onSave: (remaining: number, action: 'sold' | 'used') => Promise<void> }) {
+  const [remaining, setRemaining] = useState(String(product.stock))
+  const [action, setAction] = useState<'sold' | 'used'>('sold')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const remainingNumber = Number(remaining)
+  const quantity = product.stock - remainingNumber
+
+  const submit = async () => {
+    if (!Number.isInteger(remainingNumber) || remainingNumber < 0 || remainingNumber > product.stock) {
+      setError(`Qoldiq 0 dan ${product.stock} gacha bo‘lishi kerak.`)
+      return
+    }
+    setSaving(true)
+    setError('')
+    try { await onSave(remainingNumber, action) } catch (e: any) { setError(e?.message ?? 'Xatolik yuz berdi') } finally { setSaving(false) }
+  }
+
+  return <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4" onClick={onClose}><div className="mx-auto my-[12vh] max-w-md rounded-xl border bg-card p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+    <div className="flex items-start justify-between"><div><h2 className="text-lg font-bold">Mavjud mahsulotlar</h2><p className="mt-1 text-sm text-muted-foreground">{product.name}</p></div><Button variant="ghost" onClick={onClose}><X className="size-5" /></Button></div>
+    <div className="mt-5 grid grid-cols-2 gap-3"><Card className="bg-muted/30 p-4"><div className="text-xs text-muted-foreground">Hozirgi qoldiq</div><div className="mt-1 text-xl font-bold">{product.stock} {product.unit}</div></Card><Card className="bg-primary/5 p-4"><div className="text-xs text-muted-foreground">Sotiladi/ishlatiladi</div><div className="mt-1 text-xl font-bold text-primary">{quantity >= 0 ? quantity : '—'} {product.unit}</div></Card></div>
+    <Field label={`Qancha qoldi? (${product.unit})`}><input autoFocus value={remaining} onChange={(event) => setRemaining(event.target.value.replace(/\D/g, ''))} inputMode="numeric" className={inputCls} /></Field>
+    <div className="mt-5 grid grid-cols-2 gap-2"><label className={`cursor-pointer rounded-lg border p-3 text-sm ${action === 'sold' ? 'border-primary bg-primary/5' : ''}`}><input type="radio" checked={action === 'sold'} onChange={() => setAction('sold')} className="mr-2" />Sotildi</label><label className={`cursor-pointer rounded-lg border p-3 text-sm ${action === 'used' ? 'border-primary bg-primary/5' : ''}`}><input type="radio" checked={action === 'used'} onChange={() => setAction('used')} className="mr-2" />Ishlatildi</label></div>
+    <p className="mt-4 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">Kiritilgan qoldiq bilan hozirgi qoldiq orasidagi farq avtomatik ravishda tegishli hisobotga yoziladi.</p>
+    {error && <div className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</div>}
+    <div className="mt-6 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Bekor qilish</Button><Button onClick={submit} disabled={saving}>{saving ? 'Saqlanmoqda...' : 'Saqlash'}</Button></div>
+  </div></div>
 }
 
 function ProductDrawer({ product, onClose }: { product: Product; onClose: () => void }) {
