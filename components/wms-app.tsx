@@ -27,6 +27,14 @@ const formatTxDate = (value?: string) => {
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
+const todayNewQuantity = (product: Product, transactions: Transaction[]) => {
+  const today = new Date().toISOString().slice(0, 10)
+  const added = transactions.filter((transaction) => {
+    const date = transaction.date || transaction.createdAt || transaction.created_at || ''
+    return transaction.type === 'Kirim' && date.slice(0, 10) === today && (transaction.productId === product.id || transaction.productName === product.name || transaction.product === product.name)
+  }).reduce((sum, transaction) => sum + (Number(transaction.qty) || 0), 0)
+  return added || (product.createdAt?.slice(0, 10) === today ? product.stock : 0)
+}
 
 function Button({ children, onClick, variant = 'primary', className = '', type = 'button', disabled = false, title, ariaLabel }: { children: React.ReactNode; onClick?: () => void; variant?: 'primary' | 'outline' | 'ghost'; className?: string; type?: 'button' | 'submit'; disabled?: boolean; title?: string; ariaLabel?: string }) {
   return <button type={type} disabled={disabled} onClick={onClick} title={title} aria-label={ariaLabel} className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 ${variant === 'primary' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : variant === 'outline' ? 'border bg-card text-foreground hover:bg-muted' : 'text-muted-foreground hover:bg-muted hover:text-foreground'} ${className}`}>{children}</button>
@@ -277,7 +285,7 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
               onAction={() => { setEditingProduct(null); setPresetProductType(productTypeByPage[page]); setModal(page === 'easy-calculation' ? 'easy-calculation' : productLikePages.has(page) ? 'product' : txTypeKey[page] ? 'transaction' : 'simple') }} onNavigate={go} />}
       </main>
     </div>
-    {selectedProduct && <ProductDrawer product={selectedProduct} onClose={() => setSelectedProduct(null)} onCalculate={() => { setSelectedProduct(null); setStockProduct(selectedProduct) }} />}
+    {selectedProduct && <ProductDrawer product={selectedProduct} newQuantity={todayNewQuantity(selectedProduct, transactionsList)} onClose={() => setSelectedProduct(null)} onCalculate={() => { setSelectedProduct(null); setStockProduct(selectedProduct) }} />}
     {stockProduct && <AvailableStockModal product={stockProduct} onClose={() => setStockProduct(null)} onSave={async (remaining, action) => { await saveAvailableStock(stockProduct, remaining, action); setStockProduct(null) }} />}
     {modal === 'easy-calculation' && <EasyCalculationModal products={products} onClose={() => setModal(null)} onSave={async (product, action, quantity) => { await saveEasyCalculation(product, action, quantity); setModal(null) }} />}
     {modal === 'warehouse' && <WarehouseModal warehouse={editingWarehouse} onClose={() => { setModal(null); setEditingWarehouse(null) }} onSave={async (input) => { await saveWarehouse(input); setModal(null); setEditingWarehouse(null) }} />}
@@ -577,7 +585,7 @@ function AvailableStockModal({ product, onClose, onSave }: { product: Product; o
   </div></div>
 }
 
-function ProductDrawer({ product, onClose, onCalculate }: { product: Product; onClose: () => void; onCalculate: () => void }) {
+function ProductDrawer({ product, newQuantity, onClose, onCalculate }: { product: Product; newQuantity: number; onClose: () => void; onCalculate: () => void }) {
   const details = [
     ['Sana', formatTxDate(product.createdAt)],
     ['Kategoriya', product.category],
@@ -588,7 +596,7 @@ function ProductDrawer({ product, onClose, onCalculate }: { product: Product; on
   return <>
     <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} />
     <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-y-auto bg-card p-6 shadow-2xl">
-      <div className="flex items-start justify-between"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Mahsulot tafsilotlari</p><h2 className="mt-2 text-xl font-bold">{product.name}</h2><p className="mt-1 font-mono text-xs text-muted-foreground">ID: {product.productId} • SKU: {product.sku}</p></div><Button variant="ghost" onClick={onClose}><X className="size-5" /></Button></div>
+      <div className="flex items-start justify-between"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Mahsulot tafsilotlari</p><h2 className="mt-2 text-xl font-bold">{product.name}</h2>{newQuantity > 0 && <Badge className="mt-2 bg-emerald-100 text-emerald-700">Yangi: {newQuantity} {product.unit}</Badge>}<p className="mt-1 font-mono text-xs text-muted-foreground">ID: {product.productId} • SKU: {product.sku}</p></div><Button variant="ghost" onClick={onClose}><X className="size-5" /></Button></div>
       <div className="mt-8 grid grid-cols-2 gap-3"><Card className="bg-muted/30 p-4"><div className="text-xs text-muted-foreground">Qoldiq</div><div className="mt-2 text-xl font-bold">{product.stock}</div><div className="text-xs text-muted-foreground">{product.unit}</div></Card><Card className="bg-muted/30 p-4"><div className="text-xs text-muted-foreground">Sotuv narxi</div><div className="mt-2 text-lg font-bold">{money(product.price)}</div></Card></div>
       {product.barcode && <Card className="mt-4 flex flex-col items-center bg-muted/20 p-4"><div className="mb-2 text-xs text-muted-foreground">Shtrix kod (ID: {product.productId})</div><BarcodeImage value={product.barcode} className="max-w-full" /><Button variant="outline" className="mt-3" onClick={() => downloadBarcodeLabel(product)}><Download className="size-4" />Shtrix kod + ID yuklab olish</Button></Card>}
       <div className="mt-8 flex flex-col gap-4">{details.map(([label, value]) => <div key={label} className="flex items-center justify-between border-b pb-3 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-semibold">{value}</span></div>)}</div>
