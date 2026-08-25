@@ -33,7 +33,7 @@ function Button({ children, onClick, variant = 'primary', className = '', type =
 }
 function Badge({ children, className = '' }: { children: React.ReactNode; className?: string }) { return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${className}`}>{children}</span> }
 function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) { return <div className={`rounded-xl border bg-card ${className}`}>{children}</div> }
-function PageHeader({ title, description, action, onAction, extraAction }: { title: string; description?: string; action?: string; onAction?: () => void; extraAction?: React.ReactNode }) { return <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{title}</h1>{description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}</div>{(action || extraAction) && <div className="flex items-center gap-2">{extraAction}{action && <Button onClick={onAction}><Plus className="size-4" />{action}</Button>}</div>}</div> }
+function PageHeader({ title, description, action, onAction, extraAction }: { title: string; description?: string; action?: string; onAction?: () => void; extraAction?: React.ReactNode }) { const visibleAction = title === 'Oson Hisob kitob' && action === 'Mahsulot qo‘shish' ? 'Boshqarish' : action; return <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{title}</h1>{description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}</div>{(visibleAction || extraAction) && <div className="flex items-center gap-2">{extraAction}{visibleAction && <Button onClick={onAction}><Plus className="size-4" />{visibleAction}</Button>}</div>}</div> }
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="mt-4 block text-sm font-medium">{label}{children}</label> }
 const inputCls = 'mt-2 h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary'
 
@@ -54,7 +54,7 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
   const [search, setSearch] = useState('')
   const [searchMode, setSearchMode] = useState<'name' | 'id' | 'barcode'>('name')
   const [toast, setToast] = useState('')
-  const [modal, setModal] = useState<'product' | 'simple' | 'category' | 'warehouse' | 'transaction' | 'expiry' | null>(null)
+  const [modal, setModal] = useState<'product' | 'simple' | 'category' | 'warehouse' | 'transaction' | 'expiry' | 'easy-calculation' | null>(null)
   const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [presetProductType, setPresetProductType] = useState<string | undefined>(undefined)
@@ -202,6 +202,30 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
     )
   }
 
+  const saveEasyCalculation = (product: Product, action: 'sold' | 'added' | 'remaining', quantity: number) => {
+    if (action === 'remaining') {
+      const difference = product.stock - quantity
+      if (difference <= 0) return Promise.resolve()
+      return withNotify(() => transactionsApi.create({ type: 'hisobdan_chiqarish', productName: product.name, productId: product.id, barcode: product.barcode || undefined, category: product.category, unit: product.unit, price: product.price, qty: difference, warehouse: product.warehouse, date: new Date().toISOString().slice(0, 10), reference: 'Oson Hisob kitob — qoldiq tekshiruvi', reason: 'Qoldiqdan tashqari miqdor' }), 'Qoldiq hisob-kitobga yangilandi')
+    }
+    return withNotify(
+      () => transactionsApi.create({
+        type: action === 'sold' ? 'chiqim' : 'kirim',
+        productName: product.name,
+        productId: product.id,
+        barcode: product.barcode || undefined,
+        category: product.category,
+        unit: product.unit,
+        price: product.price,
+        qty: quantity,
+        warehouse: product.warehouse,
+        date: new Date().toISOString().slice(0, 10),
+        reference: action === 'sold' ? 'Oson Hisob kitob — sotildi' : 'Oson Hisob kitob — qo‘shildi',
+      }),
+      action === 'sold' ? 'Sotilgan miqdor hisob-kitobga qo‘shildi' : 'Qo‘shilgan miqdor hisob-kitobga qo‘shildi'
+    )
+  }
+
   const saveExpiry = (input: any) => withNotify(() => expiryApi.create(input), 'Partiya qo‘shildi')
   const deleteExpiry = (row: ExpiryRow) => { if (confirm(`"${row.name}" partiyasini o‘chirasizmi?`)) withNotify(() => expiryApi.remove(row.id), 'Partiya o‘chirildi') }
   const toggleUserActive = (u: AppUser) => withNotify(() => usersApi.update({ id: u.id, isActive: !u.active }), 'Foydalanuvchi holati yangilandi')
@@ -250,11 +274,12 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
           ? <ExpiryPage rows={expiryList} onAdd={() => setModal('expiry')} onDelete={deleteExpiry} />
           : <PageContent page={page} title={pageTitle} products={filteredProducts} transactions={transactionsList} suppliers={suppliersList} users={usersList} expiry={expiryList} categories={categoriesList} search={search} setSearch={setSearch} searchMode={searchMode} setSearchMode={setSearchMode} bolimFilter={bolimFilter} setBolimFilter={setBolimFilter} kategoriyaFilter={kategoriyaFilter} setKategoriyaFilter={setKategoriyaFilter} onProduct={setSelectedProduct} onDeleteProduct={deleteProduct} onUpdateAvailableStock={setStockProduct} onAddCategory={() => setModal('category')} onDeleteCategory={deleteCategory}
               onEditProduct={(p) => { setEditingProduct(p); setModal('product') }} onDownloadAll={downloadAllBarcodes}
-              onAction={() => { setEditingProduct(null); setPresetProductType(productTypeByPage[page]); setModal(productLikePages.has(page) ? 'product' : txTypeKey[page] ? 'transaction' : 'simple') }} onNavigate={go} />}
+              onAction={() => { setEditingProduct(null); setPresetProductType(productTypeByPage[page]); setModal(page === 'easy-calculation' ? 'easy-calculation' : productLikePages.has(page) ? 'product' : txTypeKey[page] ? 'transaction' : 'simple') }} onNavigate={go} />}
       </main>
     </div>
     {selectedProduct && <ProductDrawer product={selectedProduct} onClose={() => setSelectedProduct(null)} onCalculate={() => { setSelectedProduct(null); setStockProduct(selectedProduct) }} />}
     {stockProduct && <AvailableStockModal product={stockProduct} onClose={() => setStockProduct(null)} onSave={async (remaining, action) => { await saveAvailableStock(stockProduct, remaining, action); setStockProduct(null) }} />}
+    {modal === 'easy-calculation' && <EasyCalculationModal products={products} onClose={() => setModal(null)} onSave={async (product, action, quantity) => { await saveEasyCalculation(product, action, quantity); setModal(null) }} />}
     {modal === 'warehouse' && <WarehouseModal warehouse={editingWarehouse} onClose={() => { setModal(null); setEditingWarehouse(null) }} onSave={async (input) => { await saveWarehouse(input); setModal(null); setEditingWarehouse(null) }} />}
     {modal === 'product' && <ProductModal warehouses={warehousesList} categories={categoriesList} product={editingProduct} presetType={presetProductType} onClose={() => { setModal(null); setEditingProduct(null); setPresetProductType(undefined) }} onSave={async (input) => { await saveProduct(input); setModal(null); setEditingProduct(null); setPresetProductType(undefined) }} />}
     {modal === 'category' && <CategoryModal categories={categoriesList} onClose={() => setModal(null)} onSave={async (name, parentId) => { await withNotify(() => categoriesApi.create(name, parentId), parentId ? 'Kategoriya qo‘shildi' : 'Bo‘lim qo‘shildi'); setModal(null) }} />}
@@ -491,6 +516,36 @@ function PageContent({ page, title, products, transactions, suppliers, users, ex
 function GenericTable({ page, title, data, onAction }: { page: string; title: string; data: any[]; onAction: () => void }) {
   const cols = Object.keys(data[0] ?? {}).filter((k) => k !== 'id')
   return <><PageHeader title={title} description={detailText[page]} action={page === 'roles' ? undefined : 'Yangi qo‘shish'} onAction={page === 'roles' ? undefined : onAction} /><Card className="overflow-hidden"><div className="flex items-center justify-between border-b p-4"><div className="relative w-full max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input placeholder="Qidirish..." className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary" /></div></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{cols.map((k) => <th key={k} className="px-5 py-3 font-medium">{k === 'name' ? title.slice(0, -1) : k}</th>)}</tr></thead><tbody>{data.map((row, index) => <tr key={row.id ?? index} className="border-b last:border-0 hover:bg-muted/30">{cols.map((key) => { const value = row[key]; return <td key={key} className="px-5 py-4">{key === 'status' ? <Badge className={getStatusClass(String(value))}>{String(value)}</Badge> : key === 'active' ? <Badge className={value ? 'status-success' : 'status-muted'}>{value ? 'Faol' : 'Faol emas'}</Badge> : key === 'debt' ? money(Number(value)) : String(value)}</td> })}</tr>)}</tbody></table></div>{data.length === 0 && <div className="p-12 text-center text-sm text-muted-foreground">Hozircha ma’lumot yo‘q</div>}</Card></>
+}
+
+function EasyCalculationModal({ products, onClose, onSave }: { products: Product[]; onClose: () => void; onSave: (product: Product, action: 'sold' | 'added' | 'remaining', quantity: number) => Promise<void> }) {
+  const [query, setQuery] = useState('')
+  const [product, setProduct] = useState<Product | null>(null)
+  const [action, setAction] = useState<'sold' | 'added' | 'remaining'>('sold')
+  const [quantity, setQuantity] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const matches = query.trim() ? products.filter((item) => `${item.name} ${item.productId} ${item.barcode}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8) : []
+  const selectProduct = (item: Product) => { setProduct(item); setQuery(`${item.name} (#${item.productId})`); setQuantity(''); setError('') }
+  const scanProduct = (code: string) => { const item = products.find((candidate) => candidate.barcode === code.trim()); if (item) selectProduct(item); else setError('Bu shtrix kodga mos mahsulot topilmadi.') }
+  const submit = async () => {
+    if (!product) { setError('Avval mahsulotni tanlang.'); return }
+    const amount = Number(quantity)
+    if (!Number.isInteger(amount) || amount < 0 || (action === 'remaining' ? amount > product.stock : amount <= 0)) { setError(action === 'remaining' ? `Qoldiq 0 dan ${product.stock} gacha bo‘lishi kerak.` : 'Miqdor 0 dan katta bo‘lishi kerak.'); return }
+    setSaving(true); setError('')
+    try { await onSave(product, action, amount) } catch (e: any) { setError(e?.message ?? 'Xatolik yuz berdi') } finally { setSaving(false) }
+  }
+  return <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4" onClick={onClose}><div className="mx-auto my-[8vh] max-w-md rounded-xl border bg-card p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+    <div className="flex items-start justify-between"><div><h2 className="text-lg font-bold">Oson Hisob kitob</h2><p className="mt-1 text-sm text-muted-foreground">Mahsulotni toping va qoldiq harakatini kiriting.</p></div><Button variant="ghost" onClick={onClose}><X className="size-5" /></Button></div>
+    <Field label="Mahsulot nomi, ID yoki shtrix kodi"><div className="flex gap-2"><input autoFocus value={query} onChange={(event) => { setQuery(event.target.value); setProduct(null) }} placeholder="Masalan: 18, Bloknot yoki 123456" className={inputCls + ' flex-1'} /><BarcodeScanButton onScan={scanProduct} /></div></Field>
+    {matches.length > 0 && <div className="mt-2 max-h-44 overflow-y-auto rounded-lg border">{matches.map((item) => <button key={item.id} onClick={() => selectProduct(item)} className="flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-muted"><span className="font-medium">{item.name}</span><span className="text-xs text-muted-foreground">#{item.productId} · {item.barcode || 'kod yo‘q'}</span></button>)}</div>}
+    {product && <Card className="mt-4 bg-muted/30 p-4"><div className="flex justify-between"><span className="font-semibold">{product.name}</span><span className="font-mono text-xs">#{product.productId}</span></div><p className="mt-1 text-xs text-muted-foreground">Shtrix kod: {product.barcode || '—'} · Eski qoldiq: {product.stock} {product.unit}</p></Card>}
+    <div className="mt-5 grid grid-cols-3 gap-2"><label className={`cursor-pointer rounded-lg border p-3 text-sm ${action === 'sold' ? 'border-primary bg-primary/5' : ''}`}><input type="radio" checked={action === 'sold'} onChange={() => setAction('sold')} className="mr-1" />Sotildi</label><label className={`cursor-pointer rounded-lg border p-3 text-sm ${action === 'added' ? 'border-primary bg-primary/5' : ''}`}><input type="radio" checked={action === 'added'} onChange={() => setAction('added')} className="mr-1" />Qo‘shildi</label><label className={`cursor-pointer rounded-lg border p-3 text-sm ${action === 'remaining' ? 'border-primary bg-primary/5' : ''}`}><input type="radio" checked={action === 'remaining'} onChange={() => setAction('remaining')} className="mr-1" />Faqat qoldiq</label></div>
+    <Field label={action === 'remaining' ? 'Hozir nechta qoldi?' : 'Nechta?'}><input value={quantity} onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="0" className={inputCls} /></Field>
+    {product && action === 'remaining' && <p className="mt-2 text-xs text-muted-foreground">Eski qoldiq: {product.stock} {product.unit}. Farq avtomatik hisoblanadi.</p>}
+    {error && <div className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</div>}
+    <div className="mt-6 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Bekor qilish</Button><Button onClick={submit} disabled={saving}>{saving ? 'Saqlanmoqda...' : 'Hisob-kitobni saqlash'}</Button></div>
+  </div></div>
 }
 
 function AvailableStockModal({ product, onClose, onSave }: { product: Product; onClose: () => void; onSave: (remaining: number, action: 'sold' | 'used') => Promise<void> }) {
