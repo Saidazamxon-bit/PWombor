@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { BarChart3, Bell, BookOpen, Boxes, CalendarClock, ChartNoAxesCombined, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, FileBarChart, FileMinus2, LayoutDashboard, LogOut, Menu, Package, PackageCheck, PackagePlus, PackageOpen, ShoppingBag, ReceiptText, Plus, Search, Settings2, Tags, Truck, UserRound, Users, Warehouse, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, AlertTriangle, MoreHorizontal, Download, X, TrendingUp, Pencil, Trash2, RefreshCw } from 'lucide-react'
+import { BarChart3, Bell, BookOpen, Boxes, CalendarClock, Calculator, ChartNoAxesCombined, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, FileBarChart, FileMinus2, LayoutDashboard, LogOut, Menu, Package, PackageCheck, PackagePlus, PackageOpen, ShoppingBag, ReceiptText, Plus, Search, Settings2, Tags, Truck, UserRound, Users, Warehouse, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CheckCircle2, AlertTriangle, MoreHorizontal, Download, X, TrendingUp, Pencil, Trash2, RefreshCw } from 'lucide-react'
 import { allNavItems, dashboardCards as staticDashboardCards, detailText, getLocationBadge, getStatusClass, getTypeClass, guideContent, labelMap, money, navGroups, reportTypes, roles as staticRoles, productTypes, productTypeLabel, productTypeByPage, randomBarcode } from '@/lib/wms-data'
 import { categoriesApi, dashboardApi, expiryApi, productsApi, barcodeApi, reportsApi, settingsApi, suppliersApi, transactionsApi, usersApi, warehousesApi } from '@/lib/api'
 import { BarcodeScanButton } from '@/components/barcode-scanner'
@@ -16,8 +16,8 @@ type Transaction = { id: string; docNo: string; type: string; reference: string;
 type Category = { id: string; name: string; parentId: string | null }
 type CurrentUser = { id: string; username: string; role: string }
 
-const iconFor: Record<string, React.ElementType> = { LayoutDashboard, Package, PackageCheck, PackagePlus, PackageOpen, ShoppingBag, ReceiptText, Boxes, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, FileMinus2, Truck, ChartNoAxesCombined, FileBarChart, CalendarClock, Settings2, Users, Warehouse, Tags, BookOpen }
-const productLikePages = new Set(['products', 'inventory', 'ready-products', 'raw-products', 'semi-products', 'available'])
+const iconFor: Record<string, React.ElementType> = { LayoutDashboard, Package, PackageCheck, PackagePlus, PackageOpen, ShoppingBag, ReceiptText, Boxes, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, FileMinus2, Truck, ChartNoAxesCombined, FileBarChart, CalendarClock, Settings2, Users, Warehouse, Tags, BookOpen, Calculator }
+const productLikePages = new Set(['products', 'inventory', 'ready-products', 'raw-products', 'semi-products', 'available', 'easy-calculation'])
 const roleLabel: Record<string, string> = { admin: 'Administrator', manager: 'Ombor mudiri', operator: 'Operator' }
 const txTypeKey: Record<string, string> = { purchases: 'kirim', sales: 'chiqim', sold: 'chiqim', transfers: 'transfer', writeoffs: 'hisobdan_chiqarish' }
 const txTypeLabel: Record<string, string> = { purchases: 'Kirim', sales: 'Chiqim', sold: 'Chiqim', transfers: 'Ko‘chirish', writeoffs: 'Hisobdan chiqarish' }
@@ -253,7 +253,7 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
               onAction={() => { setEditingProduct(null); setPresetProductType(productTypeByPage[page]); setModal(productLikePages.has(page) ? 'product' : txTypeKey[page] ? 'transaction' : 'simple') }} onNavigate={go} />}
       </main>
     </div>
-    {selectedProduct && <ProductDrawer product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
+    {selectedProduct && <ProductDrawer product={selectedProduct} onClose={() => setSelectedProduct(null)} onCalculate={() => { setSelectedProduct(null); setStockProduct(selectedProduct) }} />}
     {stockProduct && <AvailableStockModal product={stockProduct} onClose={() => setStockProduct(null)} onSave={async (remaining, action) => { await saveAvailableStock(stockProduct, remaining, action); setStockProduct(null) }} />}
     {modal === 'warehouse' && <WarehouseModal warehouse={editingWarehouse} onClose={() => { setModal(null); setEditingWarehouse(null) }} onSave={async (input) => { await saveWarehouse(input); setModal(null); setEditingWarehouse(null) }} />}
     {modal === 'product' && <ProductModal warehouses={warehousesList} categories={categoriesList} product={editingProduct} presetType={presetProductType} onClose={() => { setModal(null); setEditingProduct(null); setPresetProductType(undefined) }} onSave={async (input) => { await saveProduct(input); setModal(null); setEditingProduct(null); setPresetProductType(undefined) }} />}
@@ -448,7 +448,7 @@ function GuidePage({ onNavigate }: { onNavigate: (key: string) => void }) {
 }
 
 function PageContent({ page, title, products, transactions, suppliers, users, expiry, categories, search, setSearch, searchMode, setSearchMode, bolimFilter, setBolimFilter, kategoriyaFilter, setKategoriyaFilter, onProduct, onDeleteProduct, onUpdateAvailableStock, onEditProduct, onDownloadAll, onAction, onNavigate, onAddCategory, onDeleteCategory }: { page: string; title: string; products: Product[]; transactions: Transaction[]; suppliers: Supplier[]; users: AppUser[]; expiry: ExpiryRow[]; categories: Category[]; search: string; setSearch: (s: string) => void; searchMode: 'name' | 'id' | 'barcode'; setSearchMode: (m: 'name' | 'id' | 'barcode') => void; bolimFilter: string; setBolimFilter: (s: string) => void; kategoriyaFilter: string; setKategoriyaFilter: (s: string) => void; onProduct: (p: Product) => void; onDeleteProduct: (p: Product) => void; onUpdateAvailableStock: (p: Product) => void; onEditProduct: (p: Product) => void; onDownloadAll: () => Promise<void>; onAction: () => void; onNavigate: (key: string) => void; onAddCategory: () => void; onDeleteCategory: (category: Category) => void }) {
-  const isProductPage = page === 'products' || page === 'inventory' || page === 'ready-products' || page === 'raw-products' || page === 'semi-products' || page === 'available'
+  const isProductPage = page === 'products' || page === 'inventory' || page === 'ready-products' || page === 'raw-products' || page === 'semi-products' || page === 'available' || page === 'easy-calculation'
   const searchPlaceholder = searchMode === 'id' ? 'Mahsulot ID raqami...' : searchMode === 'barcode' ? 'Shtrix kodni kiriting...' : 'Mahsulot nomi...'
   const productPageDesc: Record<string, string> = {
     products: 'Mahsulot katalogi va narxlar boshqaruvi — barcha mahsulotlar to‘liq holda shu yerda.',
@@ -457,6 +457,7 @@ function PageContent({ page, title, products, transactions, suppliers, users, ex
     'raw-products': 'Xom ashyo ro‘yxati',
     'semi-products': 'Yarim tayyor mahsulotlar ro‘yxati',
     available: 'Mavjud mahsulotlar qoldig‘ini kiriting va sotilgan yoki ishlatilgan miqdorni hisobotga yuboring',
+    'easy-calculation': 'Mahsulotni toping, qancha qolganini kiriting va qolgan qismini sotilgan yoki ishlatilgan deb belgilang',
   }
   if (isProductPage) return <><PageHeader title={title} description={productPageDesc[page]} extraAction={<Button variant="outline" onClick={onDownloadAll} title="Barcha shtrix kodlarni yuklab olish" ariaLabel="Barcha shtrix kodlarni yuklab olish"><Download className="size-4" /></Button>} action="Mahsulot qo‘shish" onAction={onAction} /><Card className="overflow-hidden"><div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between md:p-5">
     <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
@@ -521,7 +522,7 @@ function AvailableStockModal({ product, onClose, onSave }: { product: Product; o
   </div></div>
 }
 
-function ProductDrawer({ product, onClose }: { product: Product; onClose: () => void }) {
+function ProductDrawer({ product, onClose, onCalculate }: { product: Product; onClose: () => void; onCalculate: () => void }) {
   const details = [
     ['Sana', formatTxDate(product.createdAt)],
     ['Kategoriya', product.category],
@@ -536,7 +537,7 @@ function ProductDrawer({ product, onClose }: { product: Product; onClose: () => 
       <div className="mt-8 grid grid-cols-2 gap-3"><Card className="bg-muted/30 p-4"><div className="text-xs text-muted-foreground">Qoldiq</div><div className="mt-2 text-xl font-bold">{product.stock}</div><div className="text-xs text-muted-foreground">{product.unit}</div></Card><Card className="bg-muted/30 p-4"><div className="text-xs text-muted-foreground">Sotuv narxi</div><div className="mt-2 text-lg font-bold">{money(product.price)}</div></Card></div>
       {product.barcode && <Card className="mt-4 flex flex-col items-center bg-muted/20 p-4"><div className="mb-2 text-xs text-muted-foreground">Shtrix kod (ID: {product.productId})</div><BarcodeImage value={product.barcode} className="max-w-full" /><Button variant="outline" className="mt-3" onClick={() => downloadBarcodeLabel(product)}><Download className="size-4" />Shtrix kod + ID yuklab olish</Button></Card>}
       <div className="mt-8 flex flex-col gap-4">{details.map(([label, value]) => <div key={label} className="flex items-center justify-between border-b pb-3 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-semibold">{value}</span></div>)}</div>
-      <Button className="mt-8 w-full" onClick={onClose}>Yopish</Button>
+      <Button className="mt-8 w-full" onClick={onCalculate}><Calculator className="size-4" />Qoldiqni hisoblash</Button><Button variant="outline" className="mt-2 w-full" onClick={onClose}>Yopish</Button>
     </div>
   </>
 }
