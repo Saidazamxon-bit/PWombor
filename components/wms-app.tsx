@@ -93,7 +93,6 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
     let base = products
     const wantedType = productTypeByPage[page]
     if (wantedType) base = base.filter((p) => (p.type || 'tayyor') === wantedType)
-    if (page === 'available') base = base.filter((p) => p.stock > 0)
     if (bolimFilter) base = base.filter((p) => p.categoryId === bolimFilter || p.categoryParentId === bolimFilter)
     if (kategoriyaFilter) base = base.filter((p) => p.categoryId === kategoriyaFilter)
     const q = search.trim().toLowerCase()
