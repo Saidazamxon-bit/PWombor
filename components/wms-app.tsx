@@ -211,6 +211,11 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
   }
 
   const saveEasyCalculation = (product: Product, action: 'sold' | 'added' | 'remaining', quantity: number) => {
+    if (action === 'sold') {
+      const soldQuantity = product.stock - quantity
+      if (soldQuantity <= 0) return Promise.resolve()
+      return withNotify(() => transactionsApi.create({ type: 'chiqim', productName: product.name, productId: product.id, barcode: product.barcode || undefined, category: product.category, unit: product.unit, price: product.price, qty: soldQuantity, warehouse: product.warehouse, date: new Date().toISOString().slice(0, 10), reference: 'Oson Hisob kitob — sotildi' }), 'Sotilgan miqdor hisob-kitobga qo‘shildi')
+    }
     if (action === 'remaining') {
       const difference = product.stock - quantity
       if (difference <= 0) return Promise.resolve()
@@ -218,7 +223,7 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
     }
     return withNotify(
       () => transactionsApi.create({
-        type: action === 'sold' ? 'chiqim' : 'kirim',
+        type: 'kirim',
         productName: product.name,
         productId: product.id,
         barcode: product.barcode || undefined,
@@ -228,9 +233,9 @@ export function WmsApp({ currentUser, onLogout }: { currentUser: CurrentUser; on
         qty: quantity,
         warehouse: product.warehouse,
         date: new Date().toISOString().slice(0, 10),
-        reference: action === 'sold' ? 'Oson Hisob kitob — sotildi' : 'Oson Hisob kitob — qo‘shildi',
+        reference: 'Oson Hisob kitob — qo‘shildi',
       }),
-      action === 'sold' ? 'Sotilgan miqdor hisob-kitobga qo‘shildi' : 'Qo‘shilgan miqdor hisob-kitobga qo‘shildi'
+      'Qo‘shilgan miqdor hisob-kitobga qo‘shildi'
     )
   }
 
@@ -539,7 +544,7 @@ function EasyCalculationModal({ products, onClose, onSave }: { products: Product
   const submit = async () => {
     if (!product) { setError('Avval mahsulotni tanlang.'); return }
     const amount = Number(quantity)
-    if (!Number.isInteger(amount) || amount < 0 || (action === 'remaining' ? amount > product.stock : amount <= 0)) { setError(action === 'remaining' ? `Qoldiq 0 dan ${product.stock} gacha bo‘lishi kerak.` : 'Miqdor 0 dan katta bo‘lishi kerak.'); return }
+    if (!Number.isInteger(amount) || amount < 0 || (action === 'sold' || action === 'remaining' ? amount > product.stock : amount <= 0)) { setError(action === 'sold' || action === 'remaining' ? `Qoldiq 0 dan ${product.stock} gacha bo‘lishi kerak.` : 'Miqdor 0 dan katta bo‘lishi kerak.'); return }
     setSaving(true); setError('')
     try { await onSave(product, action, amount) } catch (e: any) { setError(e?.message ?? 'Xatolik yuz berdi') } finally { setSaving(false) }
   }
@@ -549,8 +554,8 @@ function EasyCalculationModal({ products, onClose, onSave }: { products: Product
     {matches.length > 0 && <div className="mt-2 max-h-44 overflow-y-auto rounded-lg border">{matches.map((item) => <button key={item.id} onClick={() => selectProduct(item)} className="flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-muted"><span className="font-medium">{item.name}</span><span className="text-xs text-muted-foreground">#{item.productId} · {item.barcode || 'kod yo‘q'}</span></button>)}</div>}
     {product && <Card className="mt-4 bg-muted/30 p-4"><div className="flex justify-between"><span className="font-semibold">{product.name}</span><span className="font-mono text-xs">#{product.productId}</span></div><p className="mt-1 text-xs text-muted-foreground">Shtrix kod: {product.barcode || '—'} · Eski qoldiq: {product.stock} {product.unit}</p></Card>}
     <div className="mt-5 grid grid-cols-3 gap-2"><label className={`cursor-pointer rounded-lg border p-3 text-sm ${action === 'sold' ? 'border-primary bg-primary/5' : ''}`}><input type="radio" checked={action === 'sold'} onChange={() => setAction('sold')} className="mr-1" />Sotildi</label><label className={`cursor-pointer rounded-lg border p-3 text-sm ${action === 'added' ? 'border-primary bg-primary/5' : ''}`}><input type="radio" checked={action === 'added'} onChange={() => setAction('added')} className="mr-1" />Qo‘shildi</label><label className={`cursor-pointer rounded-lg border p-3 text-sm ${action === 'remaining' ? 'border-primary bg-primary/5' : ''}`}><input type="radio" checked={action === 'remaining'} onChange={() => setAction('remaining')} className="mr-1" />Faqat qoldiq</label></div>
-    <Field label={action === 'remaining' ? 'Hozir nechta qoldi?' : 'Nechta?'}><input value={quantity} onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="0" className={inputCls} /></Field>
-    {product && action === 'remaining' && <p className="mt-2 text-xs text-muted-foreground">Eski qoldiq: {product.stock} {product.unit}. Farq avtomatik hisoblanadi.</p>}
+    <Field label={action === 'sold' || action === 'remaining' ? 'Hozir nechta qoldi?' : 'Nechta qo‘shildi?'}><input value={quantity} onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="0" className={inputCls} /></Field>
+    {product && (action === 'sold' || action === 'remaining') && <p className="mt-2 text-xs text-muted-foreground">Eski qoldiq: {product.stock} {product.unit}. {action === 'sold' ? 'Sotilgan miqdor' : 'Qoldiqdan tashqari miqdor'} avtomatik hisoblanadi: {quantity && Number(quantity) <= product.stock ? product.stock - Number(quantity) : '—'} {product.unit}.</p>}
     {error && <div className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</div>}
     <div className="mt-6 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Bekor qilish</Button><Button onClick={submit} disabled={saving}>{saving ? 'Saqlanmoqda...' : 'Hisob-kitobni saqlash'}</Button></div>
   </div></div>
