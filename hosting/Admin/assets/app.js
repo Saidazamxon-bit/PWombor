@@ -76,7 +76,7 @@ const ICON_PATHS = {
 };
 function icon(name, size = 18) {
   const s = h('span', { class: 'ico', 'aria-hidden': 'true' });
-  s.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name] || ''}</svg>`;
+  s.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name] || ''}</svg>`;
   return s;
 }
 
@@ -181,15 +181,18 @@ function formModal({ title, fields, values = {}, submit = 'Saqlash', wide, onSub
 /** cols: [{ t: sarlavha, k: kalit, r: (row)=>node, cls }] */
 function table(cols, rows, { empty = 'Ma’lumot yo‘q', onRow } = {}) {
   if (!rows || !rows.length) return h('div', { class: 'card' }, h('div', { class: 'empty' }, empty));
+  // Telefonda: asosiy ustun kartochka sarlavhasi bo'ladi, '#' va m:false ustunlar yashiriladi
+  const pi = cols.findIndex((c) => c.t && c.t !== '#' && !(c.cls || '').includes('num'));
+  const tdCls = (c, i) => [c.cls, i === pi ? 'pc' : '', c.t === '#' || c.m === false ? 'hm' : '', !c.t && !(c.cls || '').includes('act') ? 'full' : ''].filter(Boolean).join(' ');
   return h('div', { class: 'card table-wrap' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, cols.map((c) => h('th', { class: c.cls || '' }, c.t)))),
     h('tbody', null, rows.map((r) => h('tr', { class: onRow ? 'clickable' : '', onclick: onRow ? (e) => { if (!e.target.closest('button,a,input,select')) onRow(r); } : null },
-      cols.map((c) => h('td', { class: c.cls || '', 'data-label': c.t || null }, c.r ? c.r(r) : (r[c.k] ?? '—'))))))));
+      cols.map((c, i) => h('td', { class: tdCls(c, i), 'data-label': c.t || null }, c.r ? c.r(r) : (r[c.k] ?? '—'))))))));
 }
 
 const btn = (label, onclick, cls = '') => h('button', { class: 'btn sm ' + cls + (label instanceof Node ? ' icon-only' : ''), title: label instanceof Node ? (cls.includes('danger') ? 'O‘chirish' : 'Tahrirlash') : null, onclick: async (e) => { e.stopPropagation(); const b = e.currentTarget; b.disabled = true; try { await onclick(e); } catch (err) { fail(err); } finally { b.disabled = false; } } }, label);
 const badge = (text, cls = '') => h('span', { class: 'badge ' + cls }, text);
-const stat = (lbl, val, sub) => h('div', { class: 'card stat' }, h('div', { class: 'lbl' }, lbl), h('div', { class: 'val' }, val), sub ? h('div', { class: 'sub' }, sub) : null);
+const stat = (lbl, val, sub, ic, tone = 'blue') => h('div', { class: 'card stat' }, ic ? h('div', { class: 'stat-ico ' + tone }, icon(ic, 18)) : null, h('div', { class: 'lbl' }, lbl), h('div', { class: 'val' }, val), sub ? h('div', { class: 'sub' }, sub) : null);
 const spinner = () => h('div', { class: 'spinner' });
 
 function pageHead(el, title, desc, ...actions) {
@@ -358,7 +361,7 @@ function loginPage() {
 function sysCard({ ic, title, link, res, rows, extra }) {
   const card = h('div', { class: 'card sys-card' },
     h('div', { class: 'head' }, h('div', { class: 'icon' }, icon(ic, 20)), h('b', { style: { flex: 1 } }, title),
-      res.status === 'fulfilled' ? badge('Ishlayapti', 'ok') : badge('Xato', 'bad')));
+      h('span', { class: 'dot ' + (res.status === 'fulfilled' ? 'ok' : 'bad'), title: res.status === 'fulfilled' ? 'Ishlayapti' : 'Xato' })));
   if (res.status !== 'fulfilled') {
     card.append(h('div', { class: 'small muted' }, res.reason?.message || 'Ulanib bo‘lmadi'));
   } else {
@@ -366,46 +369,42 @@ function sysCard({ ic, title, link, res, rows, extra }) {
     const ex = extra ? extra(res.value) : null;
     if (ex) card.append(ex);
   }
-  card.append(h('a', { class: 'more-link', href: '#/' + link }, 'Ochish'));
+  card.append(h('a', { class: 'more-link', href: '#/' + link }, 'Batafsil', icon('back', 14)));
   return card;
 }
 
 route('dashboard', async (el) => {
-  pageHead(el, 'Bosh sahifa', 'Barcha tizimlar bo‘yicha joriy holat', h('button', { class: 'btn icon-only', onclick: reload, title: 'Yangilash' }, icon('refresh')));
+  const hr = new Date().getHours();
+  const greet = hr < 5 ? 'Xayrli tun' : hr < 12 ? 'Xayrli tong' : hr < 18 ? 'Xayrli kun' : 'Xayrli kech';
+  const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+  const nd = new Date();
+  const dateStr = `${nd.getDate()}-${MONTHS[nd.getMonth()]}, ${nd.getFullYear()}`;
+  el.append(h('div', { class: 'hero' },
+    h('div', null, h('div', { class: 'hero-sub' }, dateStr), h('h1', null, `${greet}, ${USER?.username || ''}`)),
+    h('button', { class: 'btn glass icon-only', onclick: reload, title: 'Yangilash' }, icon('refresh'))));
   const [pw, qz, hl, low] = await Promise.allSettled([
     PW('/dashboard.php'), get('qarz', 'overview'), get('herbalife', 'overview'), get('pwombor', 'low_stock'),
   ]);
   const g = h('div', { class: 'grid g4 mb' });
-  if (pw.status === 'fulfilled') g.append(stat('Ombor qiymati', money(pw.value.inventoryValue), `${pw.value.totalProducts} ta mahsulot`));
+  if (pw.status === 'fulfilled') g.append(stat('Ombor qiymati', money(pw.value.inventoryValue), `${pw.value.totalProducts} ta mahsulot`, 'box', 'blue'));
   if (qz.status === 'fulfilled') {
-    g.append(stat('Mijozlar qarzi', money(qz.value.total_debt), `${qz.value.debtors} ta qarzdor`));
-    g.append(stat('Kutilayotgan cheklar', num(qz.value.pending_payments), 'Qarz bot'));
+    g.append(stat('Mijozlar qarzi', money(qz.value.total_debt), `${qz.value.debtors} ta qarzdor`, 'wallet', 'violet'));
+    g.append(stat('Kutilayotgan cheklar', num(qz.value.pending_payments), 'tasdiqlash kerak', 'refresh', 'amber'));
   }
-  if (hl.status === 'fulfilled') g.append(stat('Herbalife mahsulotlari', num(hl.value.products), `${num(hl.value.news)} ta yangilik`));
+  if (hl.status === 'fulfilled') g.append(stat('Herbalife', `${num(hl.value.products)} ta`, `${num(hl.value.news)} ta yangilik`, 'leaf', 'green'));
   if (g.childNodes.length) el.append(g);
   el.append(h('div', { class: 'grid g3' },
     sysCard({
       ic: 'box', title: 'PW Ombor', link: 'pw/products', res: pw,
-      rows: (d) => [
-        ['Bugun kirim', money(d.summary?.today?.kirim)], ['Bugun chiqim', money(d.summary?.today?.chiqim)],
-        ['Oy kirim', money(d.summary?.month?.kirim)], ['Oy chiqim', money(d.summary?.month?.chiqim)],
-        ['Kam qoldiq', d.lowStock], ['Muddati yaqin', d.expiringSoon], ['Omborlar', d.totalWarehouses],
-      ],
+      rows: (d) => [['Bugun kirim', money(d.summary?.today?.kirim)], ['Bugun chiqim', money(d.summary?.today?.chiqim)], ['Kam qoldiq', d.lowStock], ['Omborlar', d.totalWarehouses]],
     }),
     sysCard({
       ic: 'wallet', title: 'Qarz bot', link: 'qarz/clients', res: qz,
-      rows: (d) => [
-        ['Jami ochiq qarz', money(d.total_debt)], ['Qarzdorlar', d.debtors], ['Ochiq yozuvlar', d.open_orders],
-        ['Bugun berildi', `${d.today_given.count} ta · ${money(d.today_given.sum)}`], ['Bugun to‘landi', `${d.today_paid.count} ta · ${money(d.today_paid.sum)}`],
-        ['Tasdiq kutayotgan', d.pending_payments], ['Business ulanish', d.business_connected ? 'bor' : 'yo‘q'],
-      ],
+      rows: (d) => [['Ochiq qarz', money(d.total_debt)], ['Bugun berildi', money(d.today_given.sum)], ['Bugun to‘landi', money(d.today_paid.sum)], ['Business', d.business_connected ? 'ulangan' : 'ulanmagan']],
     }),
     sysCard({
       ic: 'leaf', title: 'Herbalife', link: 'hl/products', res: hl,
-      rows: (d) => [
-        ['Mahsulotlar', d.products], ...Object.entries(d.by_category || {}).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), `${v.active} / ${v.total}`]),
-        ['Yangiliklar', d.news], ['Oxirgi o‘zgarish', dt(d.last_update)],
-      ],
+      rows: (d) => [...Object.entries(d.by_category || {}).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), `${v.active} / ${v.total}`]), ['Yangilangan', dt(d.last_update)]],
       extra: (d) => d.products ? null : h('div', { class: 'small' }, badge('Bo‘sh', 'warn'), ' Mahsulotlar sahifasidan standart ro‘yxatni import qiling.'),
     })));
 
@@ -879,7 +878,7 @@ route('hl/products', async (el, cat = 'all') => {
     const f = rows.filter((p) => (cat === 'all' || p.category === cat) && (!ql || p.name.toLowerCase().includes(ql)));
     list.innerHTML = '';
     list.append(table([
-      { t: '', r: (p) => hlImg(p.image) ? h('img', { class: 'thumb', src: hlImg(p.image), loading: 'lazy', onerror: (e) => { e.target.style.visibility = 'hidden'; } }) : h('div', { class: 'thumb' }) },
+      { t: '', r: (p) => hlImg(p.image) ? h('img', { class: 'thumb', src: hlImg(p.image), loading: 'lazy', onerror: (e) => { e.target.replaceWith(h('div', { class: 'thumb' })); } }) : h('div', { class: 'thumb' }) },
       { t: 'Nomi', r: (p) => h('div', null, h('b', null, p.name), h('div', { class: 'small muted' }, HL_CATS.find((c) => c[0] === p.category)?.[1], ' · #', p.sortOrder)) },
       { t: 'VP', cls: 'num', r: (p) => num(p.vp) },
       { t: 'Tavsiya', cls: 'num', r: (p) => num(p.recommendedPrice) },
