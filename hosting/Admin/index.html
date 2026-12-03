@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Print Work — Admin panel</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50' y='66' font-size='52' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'>PW</text></svg>">
+  <link rel="stylesheet" href="assets/app.css?v=1">
+  <script>
+    // Manzillar (odatda o'zgartirish shart emas):
+    //   api — shu panelning PHP API papkasi
+    //   pw  — PW Ombor API (hostingda /PWombor/api)
+    window.ADMIN_CONFIG = { api: 'api', pw: '../PWombor/api' };
+  </script>
+</head>
+<body>
+  <div id="app"><div class="spinner"></div></div>
+  <div class="toasts" id="toasts"></div>
+  <script src="assets/app.js?v=1"></script>
+</body>
+</html>
