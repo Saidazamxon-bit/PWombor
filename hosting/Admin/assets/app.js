@@ -955,7 +955,7 @@ route('system', async (el) => {
   const tbl = (t) => Object.entries(t || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
   pageHead(el, 'Tizim holati', `PHP ${s.php} · cURL ${s.curl ? 'bor' : 'YO‘Q'} · ${s.time}`, h('button', { class: 'btn icon-only', onclick: reload, title: 'Tekshirish' }, icon('refresh')));
   el.append(h('div', { class: 'grid g3' },
-    block('PW Ombor', s.pwombor, (d) => ({ 'Config': d.path, 'Jadvallar': tbl(d.tables) })),
+    block('PW Ombor', s.pwombor, (d) => ({ 'Config': d.path, 'Jadvallar': tbl(d.tables), 'Baza tuzilishi': d.missing?.length ? h('span', null, badge('Yangilash kerak: ' + d.missing.join(', '), 'warn'), ' ', btn('Yangilash', async () => { const r = await post('system', 'migrate'); ok('Qo‘shildi: ' + (r.added.join(', ') || '—')); reload(); }, 'primary')) : badge('To‘liq', 'ok') })),
     block('Qarz bot', s.qarz, (d) => ({ 'Papka': d.path, 'Bot token': d.token ? 'bor' : 'YO‘Q', 'Jadvallar': tbl(d.tables) })),
     block('Herbalife', s.herbalife, (d) => ({ 'Baza': d.database, 'Mahsulotlar': d.products, 'Yangiliklar': d.news }))));
 });

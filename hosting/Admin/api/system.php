@@ -1,11 +1,37 @@
 <?php
 /**
  * system.php — tizim holatini tekshirish (har bir loyiha topildimi, bazaga ulanadimi).
- * GET ?action=health
+ * GET  ?action=health
+ * POST ?action=migrate — PW Ombor bazasida yetishmayotgan ustunlarni qo'shadi (xavfsiz, qayta ishga tushirsa bo'ladi)
  */
 require __DIR__ . '/lib/http.php';
 require_admin();
 $cfg = admin_config();
+
+/** PW Ombor API kutadigan, lekin eski schema.sql da bo'lmagan ustunlar */
+function pw_missing_columns(PDO $pdo): array
+{
+    $need = [
+        'categories.parent_id' => 'ALTER TABLE `categories` ADD COLUMN `parent_id` INT UNSIGNED NULL DEFAULT NULL, ADD INDEX `idx_parent` (`parent_id`)',
+        'products.type' => "ALTER TABLE `products` ADD COLUMN `type` VARCHAR(20) NOT NULL DEFAULT 'tayyor'",
+    ];
+    $out = [];
+    foreach ($need as $key => $sql) {
+        [$t, $c] = explode('.', $key);
+        $s = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+        $s->execute([$t, $c]);
+        if (!(int)$s->fetchColumn()) $out[$key] = $sql;
+    }
+    return $out;
+}
+
+if (action() === 'migrate') {
+    need_post();
+    $pdo = pw_db();
+    $done = [];
+    foreach (pw_missing_columns($pdo) as $key => $sql) { $pdo->exec($sql); $done[] = $key; }
+    json_out(['ok' => true, 'added' => $done]);
+}
 
 function check(callable $fn): array
 {
@@ -29,7 +55,7 @@ $out['pwombor'] = check(function () use ($cfg) {
     foreach (['users', 'products', 'product_stock', 'transactions', 'warehouses', 'categories'] as $tb) {
         $t[$tb] = (int)$pdo->query("SELECT COUNT(*) FROM `$tb`")->fetchColumn();
     }
-    return ['path' => $cfg['pwombor_config'], 'tables' => $t];
+    return ['path' => $cfg['pwombor_config'], 'tables' => $t, 'missing' => array_keys(pw_missing_columns($pdo))];
 });
 
 $out['qarz'] = check(function () use ($cfg) {
