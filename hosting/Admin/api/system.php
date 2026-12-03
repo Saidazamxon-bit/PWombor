@@ -43,19 +43,6 @@ $out['qarz'] = check(function () use ($cfg) {
     return ['path' => $cfg['qarz_dir'], 'tables' => $t, 'token' => !empty($d['BOT_TOKEN'])];
 });
 
-$out['kino'] = check(function () use ($cfg) {
-    $dir = rtrim($cfg['kino_dir'], '/');
-    $file = $dir . '/' . $cfg['kino_file'];
-    if (!is_file($file)) throw new RuntimeException('Topilmadi: ' . $file);
-    $src = (string)file_get_contents($file);
-    return [
-        'path' => $dir,
-        'token' => (bool)preg_match('/define\(\s*[\'"]API_KEY[\'"]/', $src),
-        'writable' => is_writable($dir) && (!is_dir("$dir/kino") || is_writable("$dir/kino")),
-        'films' => count(glob("$dir/kino/*", GLOB_ONLYDIR) ?: []),
-    ];
-});
-
 $out['herbalife'] = check(function () {
     $pdo = hl_db();
     return [

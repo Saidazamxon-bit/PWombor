@@ -1,4 +1,4 @@
-/* Print Work — yagona admin panel (PW Ombor, Qarz bot, Kino bot, Herbalife kalkulator)
+/* Print Work — yagona admin panel (PW Ombor, Qarz bot, Herbalife kalkulator)
  * Build talab qilinmaydi: oddiy JavaScript. Backend: ./api/*.php va ../PWombor/api/*.php
  */
 'use strict';
@@ -57,6 +57,29 @@ function toast(msg, type = '') {
 const ok = (m) => toast(m || 'Saqlandi', 'ok');
 const fail = (e) => toast(e && e.message ? e.message : String(e), 'err');
 
+/* Ikonkalar (SVG, emoji ishlatilmaydi) */
+const ICON_PATHS = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/><path d="M6 6V4h11v2"/>',
+  leaf: '<path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15z"/><path d="M5 19 13 11"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  logout: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+};
+function icon(name, size = 18) {
+  const s = h('span', { class: 'ico', 'aria-hidden': 'true' });
+  s.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name] || ''}</svg>`;
+  return s;
+}
+
 /* =====================================================================
  *  API
  * ===================================================================== */
@@ -91,7 +114,7 @@ function openModal({ title, body, foot, wide, onClose }) {
   const esc = (e) => { if (e.key === 'Escape') close(); };
   const ov = h('div', { class: 'overlay', onmousedown: (e) => { if (e.target === ov) close(); } },
     h('div', { class: 'modal' + (wide ? ' wide' : '') },
-      h('div', { class: 'modal-head' }, h('h3', null, title), h('button', { class: 'btn ghost', onclick: close, title: 'Yopish' }, '✕')),
+      h('div', { class: 'modal-head' }, h('h3', null, title), h('button', { class: 'btn ghost icon-only', onclick: close, title: 'Yopish' }, icon('x'))),
       h('div', { class: 'modal-body' }, body),
       foot ? h('div', { class: 'modal-foot' }, foot) : null));
   document.addEventListener('keydown', esc);
@@ -161,10 +184,10 @@ function table(cols, rows, { empty = 'Ma’lumot yo‘q', onRow } = {}) {
   return h('div', { class: 'card table-wrap' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, cols.map((c) => h('th', { class: c.cls || '' }, c.t)))),
     h('tbody', null, rows.map((r) => h('tr', { class: onRow ? 'clickable' : '', onclick: onRow ? (e) => { if (!e.target.closest('button,a,input,select')) onRow(r); } : null },
-      cols.map((c) => h('td', { class: c.cls || '' }, c.r ? c.r(r) : (r[c.k] ?? '—'))))))));
+      cols.map((c) => h('td', { class: c.cls || '', 'data-label': c.t || null }, c.r ? c.r(r) : (r[c.k] ?? '—'))))))));
 }
 
-const btn = (label, onclick, cls = '') => h('button', { class: 'btn sm ' + cls, onclick: async (e) => { e.stopPropagation(); const b = e.currentTarget; b.disabled = true; try { await onclick(e); } catch (err) { fail(err); } finally { b.disabled = false; } } }, label);
+const btn = (label, onclick, cls = '') => h('button', { class: 'btn sm ' + cls + (label instanceof Node ? ' icon-only' : ''), title: label instanceof Node ? (cls.includes('danger') ? 'O‘chirish' : 'Tahrirlash') : null, onclick: async (e) => { e.stopPropagation(); const b = e.currentTarget; b.disabled = true; try { await onclick(e); } catch (err) { fail(err); } finally { b.disabled = false; } } }, label);
 const badge = (text, cls = '') => h('span', { class: 'badge ' + cls }, text);
 const stat = (lbl, val, sub) => h('div', { class: 'card stat' }, h('div', { class: 'lbl' }, lbl), h('div', { class: 'val' }, val), sub ? h('div', { class: 'sub' }, sub) : null);
 const spinner = () => h('div', { class: 'spinner' });
@@ -181,7 +204,7 @@ function tabs(items, active, onChange) {
 function listEditor(values, placeholder) {
   const box = h('div', { class: 'list-edit' });
   const add = (v = '') => {
-    const row = h('div', { class: 'row' }, h('input', { class: 'input', value: v, placeholder }), h('button', { class: 'btn sm danger', type: 'button', onclick: () => row.remove() }, '✕'));
+    const row = h('div', { class: 'row' }, h('input', { class: 'input', value: v, placeholder }), h('button', { class: 'btn sm danger', type: 'button', onclick: () => row.remove() }, icon('x', 16)));
     box.insertBefore(row, addBtn);
   };
   const addBtn = h('button', { class: 'btn sm', type: 'button', onclick: () => add() }, '+ Qo‘shish');
@@ -194,53 +217,76 @@ function listEditor(values, placeholder) {
 /* =====================================================================
  *  Router va karkas
  * ===================================================================== */
-const NAV = [
-  { title: 'Umumiy', items: [['dashboard', '🏠', 'Bosh sahifa'], ['system', '🛠', 'Tizim holati']] },
-  { title: '📦 PW Ombor', items: [['pw/products', '📦', 'Mahsulotlar'], ['pw/transactions', '🔁', 'Operatsiyalar'], ['pw/warehouses', '🏬', 'Omborlar'], ['pw/categories', '🏷', 'Bo‘lim va kategoriyalar'], ['pw/suppliers', '🚚', 'Yetkazib beruvchilar'], ['pw/users', '👥', 'Foydalanuvchilar'], ['pw/settings', '⚙️', 'Sozlamalar']] },
-  { title: '💰 Qarz bot', items: [['qarz/clients', '💰', 'Mijozlar va qarzlar'], ['qarz/payments', '🧾', 'To‘lov cheklari', 'qarzPay'], ['qarz/stats', '📊', 'Statistika'], ['qarz/templates', '🏷', 'Stiker va matnlar'], ['qarz/settings', '⚙️', 'Sozlamalar va log']] },
-  { title: '🎬 Kino bot', items: [['kino/films', '🎬', 'Kinolar'], ['kino/payments', '💳', 'To‘lovlar', 'kinoPay'], ['kino/users', '👤', 'Foydalanuvchilar'], ['kino/channels', '📢', 'Majburiy kanallar'], ['kino/broadcast', '✉️', 'Xabar yuborish'], ['kino/settings', '⚙️', 'Sozlamalar va adminlar']] },
-  { title: '🧮 Herbalife kalkulator', items: [['hl/products', '🧮', 'Mahsulotlar va narxlar'], ['hl/news', '📰', 'Yangiliklar'], ['hl/settings', '⚙️', 'Sozlamalar']] },
+const SECTIONS = [
+  { key: 'dashboard', label: 'Bosh', title: 'Bosh sahifa', icon: 'home', items: [['dashboard', 'Bosh sahifa']] },
+  { key: 'pw', label: 'Ombor', title: 'PW Ombor', icon: 'box', items: [['pw/products', 'Mahsulotlar'], ['pw/transactions', 'Operatsiyalar'], ['pw/warehouses', 'Omborlar'], ['pw/categories', 'Kategoriyalar'], ['pw/suppliers', 'Yetkazib beruvchilar'], ['pw/users', 'Foydalanuvchilar'], ['pw/settings', 'Sozlamalar']] },
+  { key: 'qarz', label: 'Qarz', title: 'Qarz bot', icon: 'wallet', badge: 'qarzPay', items: [['qarz/clients', 'Mijozlar'], ['qarz/payments', 'Cheklar', 'qarzPay'], ['qarz/stats', 'Statistika'], ['qarz/templates', 'Stiker va matnlar'], ['qarz/settings', 'Sozlamalar']] },
+  { key: 'hl', label: 'Herbalife', title: 'Herbalife', icon: 'leaf', items: [['hl/products', 'Mahsulotlar'], ['hl/news', 'Yangiliklar'], ['hl/settings', 'Sozlamalar']] },
+  { key: 'more', label: 'Boshqa', title: 'Boshqa', icon: 'grid', items: [['system', 'Tizim holati'], ['account', 'Hisob']] },
 ];
+const sectionOf = (path) => {
+  const k = path.split('/')[0];
+  return SECTIONS.find((s) => s.key === k) || SECTIONS.find((s) => s.items.some(([p]) => p === path)) || SECTIONS[0];
+};
 const ROUTES = [];
 const ROUTE_FN = {};
 const route = (pattern, fn) => { ROUTE_FN[pattern] = fn; ROUTES.push({ re: new RegExp('^' + pattern.replace(/:\w+/g, '([^/]+)') + '$'), fn }); };
 const go = (path) => { location.hash = '#/' + path; };
 let renderSeq = 0;
 const BADGES = {};
+const badgeEl = (key) => key ? h('span', { class: 'count', 'data-badge': key, style: { display: 'none' } }) : null;
+const isActive = (path, p) => path === p || path.startsWith(p + '/') || path.startsWith(p.replace(/s$/, '') + '/');
 
 function shell() {
   const app = $('#app');
   app.innerHTML = '';
   const side = h('aside', { class: 'sidebar', id: 'sidebar' },
-    h('div', { class: 'brand' }, h('div', { class: 'brand-logo' }, 'PW'), h('div', null, h('b', null, 'Print Work'), h('small', null, 'Yagona admin panel'))),
-    NAV.map((g) => h('div', { class: 'nav-group' }, h('div', { class: 'nav-title' }, g.title),
-      h('nav', { class: 'nav' }, g.items.map(([path, ic, label, bk]) => h('a', { href: '#/' + path, 'data-path': path, onclick: () => side.classList.remove('open') },
-        h('span', null, ic), h('span', null, label), bk ? h('span', { class: 'badge', 'data-badge': bk, style: { display: 'none' } }) : null))))));
+    h('div', { class: 'brand' }, h('div', { class: 'brand-logo' }, 'PW'), h('div', null, h('b', null, 'Print Work'), h('small', null, 'Admin panel'))),
+    SECTIONS.map((g) => h('div', { class: 'nav-group' },
+      h('div', { class: 'nav-title' }, icon(g.icon, 16), g.title),
+      h('nav', { class: 'nav' }, g.items.map(([path, label, bk]) => h('a', { href: '#/' + path, 'data-path': path }, h('span', null, label), badgeEl(bk)))))),
+    h('button', { class: 'nav-logout', onclick: () => logout() }, icon('logout', 16), 'Chiqish'));
   const main = h('div', { class: 'main' },
     h('header', { class: 'topbar' },
-      h('button', { class: 'btn menu-btn', onclick: () => side.classList.toggle('open') }, '☰'),
+      h('div', { class: 'brand-logo sm mobile-only' }, 'PW'),
+      h('div', { class: 'top-title', id: 'topTitle' }),
       h('div', { class: 'grow' }),
-      h('span', { class: 'muted small' }, '👤 ' + (USER ? USER.username : '')),
-      h('button', { class: 'btn sm', onclick: () => logout() }, 'Chiqish')),
+      h('a', { class: 'user-chip', href: '#/account' }, icon('user', 16), h('span', null, USER ? USER.username : ''))),
+    h('div', { class: 'subnav', id: 'subnav' }),
     h('div', { class: 'content', id: 'content' }));
-  app.append(h('div', { class: 'layout' }, side, main));
+  const tabbar = h('nav', { class: 'tabbar', id: 'tabbar' }, SECTIONS.map((g) => h('a', { href: '#/' + g.items[0][0], 'data-sec': g.key },
+    h('span', { class: 'tab-ico' }, icon(g.icon, 22), badgeEl(g.badge)), h('span', null, g.label))));
+  app.append(h('div', { class: 'layout' }, side, main), tabbar);
+}
+
+function updateNav(path) {
+  const sec = sectionOf(path);
+  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', isActive(path, a.dataset.path)));
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.sec === sec.key));
+  $('#topTitle').textContent = sec.title;
+  const sub = $('#subnav');
+  sub.innerHTML = '';
+  if (sec.items.length > 1) {
+    sub.append(...sec.items.map(([p, label, bk]) => h('a', { href: '#/' + p, class: isActive(path, p) ? 'active' : '' }, label, badgeEl(bk))));
+    sub.style.display = '';
+    const act = sub.querySelector('.active');
+    if (act) act.scrollIntoView({ inline: 'center', block: 'nearest' });
+  } else sub.style.display = 'none';
+  paintBadges();
 }
 
 async function render() {
   if (!TOKEN) return loginPage();
   if (!$('#sidebar')) shell();
   const path = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
-  document.querySelectorAll('.nav a').forEach((a) => {
-    const p = a.dataset.path;
-    a.classList.toggle('active', path === p || path.startsWith(p + '/') || path.startsWith(p.replace(/s$/, '') + '/'));
-  });
+  updateNav(path);
   const content = $('#content');
   content.innerHTML = '';
   content.append(spinner());
   const seq = ++renderSeq;
   const r = ROUTES.find((x) => x.re.test(path)) || ROUTES[0];
   const params = path.match(r.re)?.slice(1) || [];
-  const el = h('div');
+  const el = h('div', { class: 'page' });
   try {
     await r.fn(el, ...params.map(decodeURIComponent));
   } catch (e) {
@@ -253,16 +299,17 @@ async function render() {
 }
 const reload = () => render();
 
-async function refreshBadges() {
-  if (!TOKEN) return;
-  const [q, k] = await Promise.allSettled([get('qarz', 'overview'), get('kino', 'overview')]);
-  BADGES.qarzPay = q.status === 'fulfilled' ? q.value.pending_payments : 0;
-  BADGES.kinoPay = k.status === 'fulfilled' ? k.value.pending_payments : 0;
+function paintBadges() {
   document.querySelectorAll('[data-badge]').forEach((b) => {
     const n = BADGES[b.dataset.badge] || 0;
-    b.textContent = n;
+    b.textContent = n > 99 ? '99+' : n;
     b.style.display = n ? '' : 'none';
   });
+}
+async function refreshBadges() {
+  if (!TOKEN) return;
+  try { BADGES.qarzPay = (await get('qarz', 'overview')).pending_payments || 0; } catch { BADGES.qarzPay = 0; }
+  paintBadges();
 }
 
 function logout(silent) {
@@ -296,9 +343,9 @@ function loginPage() {
       } catch (err) { fail(err); } finally { b.disabled = false; }
     },
   },
-  h('div', { class: 'brand-logo', style: { width: '48px', height: '48px', fontSize: '18px', color: '#fff' } }, 'PW'),
+  h('div', { class: 'brand-logo lg' }, 'PW'),
   h('h1', null, 'Admin panel'),
-  h('p', null, 'PW Ombor, Qarz bot, Kino bot va Herbalife kalkulatorini bitta joydan boshqaring. PW Ombor administrator login/paroli bilan kiring.'),
+  h('p', null, 'PW Ombor, Qarz bot va Herbalife kalkulatori. PW Ombor administrator login/paroli bilan kiring.'),
   h('div', { class: 'field' }, h('label', null, 'Login'), u),
   h('div', { class: 'field' }, h('label', null, 'Parol'), p),
   b)));
@@ -308,9 +355,9 @@ function loginPage() {
 /* =====================================================================
  *  BOSH SAHIFA
  * ===================================================================== */
-function sysCard({ icon, color, title, link, res, rows, extra }) {
+function sysCard({ ic, title, link, res, rows, extra }) {
   const card = h('div', { class: 'card sys-card' },
-    h('div', { class: 'head' }, h('div', { class: 'icon', style: { background: color } }, icon), h('div', { style: { flex: 1 } }, h('b', null, title)),
+    h('div', { class: 'head' }, h('div', { class: 'icon' }, icon(ic, 20)), h('b', { style: { flex: 1 } }, title),
       res.status === 'fulfilled' ? badge('Ishlayapti', 'ok') : badge('Xato', 'bad')));
   if (res.status !== 'fulfilled') {
     card.append(h('div', { class: 'small muted' }, res.reason?.message || 'Ulanib bo‘lmadi'));
@@ -319,66 +366,58 @@ function sysCard({ icon, color, title, link, res, rows, extra }) {
     const ex = extra ? extra(res.value) : null;
     if (ex) card.append(ex);
   }
-  card.append(h('div', null, h('a', { href: '#/' + link }, 'Boshqarish →')));
+  card.append(h('a', { class: 'more-link', href: '#/' + link }, 'Ochish'));
   return card;
 }
 
 route('dashboard', async (el) => {
-  pageHead(el, 'Bosh sahifa', 'Barcha tizimlar bo‘yicha joriy holat', h('button', { class: 'btn', onclick: reload }, '↻ Yangilash'));
-  const [pw, qz, kn, hl, low] = await Promise.allSettled([
-    PW('/dashboard.php'), get('qarz', 'overview'), get('kino', 'overview'), get('herbalife', 'overview'), get('pwombor', 'low_stock'),
+  pageHead(el, 'Bosh sahifa', 'Barcha tizimlar bo‘yicha joriy holat', h('button', { class: 'btn icon-only', onclick: reload, title: 'Yangilash' }, icon('refresh')));
+  const [pw, qz, hl, low] = await Promise.allSettled([
+    PW('/dashboard.php'), get('qarz', 'overview'), get('herbalife', 'overview'), get('pwombor', 'low_stock'),
   ]);
-  if (qz.status === 'fulfilled' || kn.status === 'fulfilled') {
-    const g = h('div', { class: 'grid g4 mb' });
-    if (pw.status === 'fulfilled') g.append(stat('Ombor qiymati', money(pw.value.inventoryValue), `${pw.value.totalProducts} ta mahsulot`));
-    if (qz.status === 'fulfilled') g.append(stat('Mijozlar qarzi', money(qz.value.total_debt), `${qz.value.debtors} ta qarzdor`));
-    if (kn.status === 'fulfilled') g.append(stat('Kino bot foydalanuvchilari', num(kn.value.users), `bugun +${kn.value.users_today}`));
-    const pend = (qz.value?.pending_payments || 0) + (kn.value?.pending_payments || 0);
-    g.append(stat('Kutilayotgan cheklar', num(pend), 'Qarz bot + Kino bot'));
-    el.append(g);
+  const g = h('div', { class: 'grid g4 mb' });
+  if (pw.status === 'fulfilled') g.append(stat('Ombor qiymati', money(pw.value.inventoryValue), `${pw.value.totalProducts} ta mahsulot`));
+  if (qz.status === 'fulfilled') {
+    g.append(stat('Mijozlar qarzi', money(qz.value.total_debt), `${qz.value.debtors} ta qarzdor`));
+    g.append(stat('Kutilayotgan cheklar', num(qz.value.pending_payments), 'Qarz bot'));
   }
-  el.append(h('div', { class: 'grid g2' },
+  if (hl.status === 'fulfilled') g.append(stat('Herbalife mahsulotlari', num(hl.value.products), `${num(hl.value.news)} ta yangilik`));
+  if (g.childNodes.length) el.append(g);
+  el.append(h('div', { class: 'grid g3' },
     sysCard({
-      icon: '📦', color: '#dbeafe', title: 'PW Ombor', link: 'pw/products', res: pw,
+      ic: 'box', title: 'PW Ombor', link: 'pw/products', res: pw,
       rows: (d) => [
         ['Bugun kirim', money(d.summary?.today?.kirim)], ['Bugun chiqim', money(d.summary?.today?.chiqim)],
-        ['Oy kirim / chiqim', `${money(d.summary?.month?.kirim)} / ${money(d.summary?.month?.chiqim)}`],
-        ['Kam qoldiq', d.lowStock], ['Muddati yaqin partiyalar', d.expiringSoon], ['Omborlar', d.totalWarehouses],
+        ['Oy kirim', money(d.summary?.month?.kirim)], ['Oy chiqim', money(d.summary?.month?.chiqim)],
+        ['Kam qoldiq', d.lowStock], ['Muddati yaqin', d.expiringSoon], ['Omborlar', d.totalWarehouses],
       ],
     }),
     sysCard({
-      icon: '💰', color: '#dcfce7', title: 'Qarz bot', link: 'qarz/clients', res: qz,
+      ic: 'wallet', title: 'Qarz bot', link: 'qarz/clients', res: qz,
       rows: (d) => [
         ['Jami ochiq qarz', money(d.total_debt)], ['Qarzdorlar', d.debtors], ['Ochiq yozuvlar', d.open_orders],
         ['Bugun berildi', `${d.today_given.count} ta · ${money(d.today_given.sum)}`], ['Bugun to‘landi', `${d.today_paid.count} ta · ${money(d.today_paid.sum)}`],
-        ['Tasdiq kutayotgan cheklar', d.pending_payments], ['Business ulanish', d.business_connected ? '✅ bor' : '⚠️ yo‘q'],
+        ['Tasdiq kutayotgan', d.pending_payments], ['Business ulanish', d.business_connected ? 'bor' : 'yo‘q'],
       ],
     }),
     sysCard({
-      icon: '🎬', color: '#fae8ff', title: 'Kino bot', link: 'kino/films', res: kn,
+      ic: 'leaf', title: 'Herbalife', link: 'hl/products', res: hl,
       rows: (d) => [
-        ['Bot holati', d.status], ['Kinolar', `${d.films} (pullik: ${d.paid_films})`], ['Sotuvlar', d.purchases],
-        ['Foydalanuvchilar', `${num(d.users)} (bugun +${d.users_today})`], ['Bloklangan', d.blocked], ['Kutilayotgan to‘lovlar', d.pending_payments], ['Majburiy kanallar', d.channels],
-      ],
-    }),
-    sysCard({
-      icon: '🧮', color: '#fef3c7', title: 'Herbalife kalkulator', link: 'hl/products', res: hl,
-      rows: (d) => [
-        ['Mahsulotlar', d.products], ...Object.entries(d.by_category || {}).map(([k, v]) => [' · ' + k, `${v.active} / ${v.total}`]),
+        ['Mahsulotlar', d.products], ...Object.entries(d.by_category || {}).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), `${v.active} / ${v.total}`]),
         ['Yangiliklar', d.news], ['Oxirgi o‘zgarish', dt(d.last_update)],
       ],
       extra: (d) => d.products ? null : h('div', { class: 'small' }, badge('Bo‘sh', 'warn'), ' Mahsulotlar sahifasidan standart ro‘yxatni import qiling.'),
     })));
 
   if (low.status === 'fulfilled' && low.value.length) {
-    el.append(h('h3', { class: 'mt' }, '⚠️ Kam qoldiqli mahsulotlar (PW Ombor)'),
+    el.append(h('h3', { class: 'section-title' }, 'Kam qoldiqli mahsulotlar'),
       table([
         { t: 'Mahsulot', k: 'name' }, { t: 'Ombor', k: 'warehouse' },
         { t: 'Qoldiq', cls: 'num', r: (r) => `${num(r.qty)} ${r.unit}` }, { t: 'Minimum', cls: 'num', r: (r) => num(r.min_qty) },
       ], low.value.slice(0, 15)));
   }
   if (pw.status === 'fulfilled' && pw.value.recentTransactions?.length) {
-    el.append(h('h3', { class: 'mt' }, 'Oxirgi operatsiyalar (PW Ombor)'),
+    el.append(h('h3', { class: 'section-title' }, 'Oxirgi operatsiyalar'),
       table([{ t: 'Hujjat', k: 'doc_no' }, { t: 'Turi', r: (r) => txBadge(r.type) }, { t: 'Izoh', k: 'reference' }, { t: 'Summa', cls: 'num', r: (r) => money(r.amount) }, { t: 'Sana', r: (r) => dt(r.created_at) }], pw.value.recentTransactions));
   }
 });
@@ -443,7 +482,7 @@ route('pw/products', async (el) => {
       { t: 'Qoldiq', cls: 'num', r: (p) => `${num(p.stock)} ${p.unit}` }, { t: 'Min', cls: 'num', r: (p) => num(p.minStock) },
       { t: 'Narx', cls: 'num', r: (p) => money(p.price) },
       { t: 'Holat', r: (p) => badge(p.status, p.status === 'Faol' ? 'ok' : 'warn') },
-      { t: '', cls: 'act', r: (p) => [btn('✏️', () => edit(p)), btn('🗑', async () => { if (await ask(`"${p.name}" (${p.warehouse}) qoldig‘i o‘chirilsinmi?`)) { await PW('/products.php?id=' + p.id, { method: 'DELETE' }); ok('O‘chirildi'); reload(); } }, 'danger')] },
+      { t: '', cls: 'act', r: (p) => [btn(icon('edit', 16), () => edit(p)), btn(icon('trash', 16), async () => { if (await ask(`"${p.name}" (${p.warehouse}) qoldig‘i o‘chirilsinmi?`)) { await PW('/products.php?id=' + p.id, { method: 'DELETE' }); ok('O‘chirildi'); reload(); } }, 'danger')] },
     ], rows, { empty: 'Mahsulot topilmadi' }));
   };
   pageHead(el, 'Mahsulotlar', 'PW Ombor — barcha omborlardagi mahsulotlar va qoldiqlar', h('button', { class: 'btn primary', onclick: add }, '+ Mahsulot'));
@@ -486,7 +525,7 @@ route('pw/transactions', async (el, type = '') => {
     { t: 'Hujjat', r: (r) => h('span', { class: 'mono' }, r.docNo) }, { t: 'Turi', r: (r) => txBadge(r.type) },
     { t: 'Izoh', k: 'reference' }, { t: 'Miqdor', cls: 'num', r: (r) => num(r.qty) }, { t: 'Summa', cls: 'num', r: (r) => money(r.amount) },
     { t: 'Sana', r: (r) => dt(r.date) },
-    { t: '', cls: 'act', r: (r) => btn('🗑', async () => { if (await ask(`${r.docNo} hujjati o‘chirilsinmi?\nQoldiq avtomatik ORQAGA qaytariladi.`)) { await post('pwombor', 'tx_delete', { id: r.id }); ok('Hujjat o‘chirildi, qoldiq qaytarildi'); reload(); } }, 'danger') },
+    { t: '', cls: 'act', r: (r) => btn(icon('trash', 16), async () => { if (await ask(`${r.docNo} hujjati o‘chirilsinmi?\nQoldiq avtomatik ORQAGA qaytariladi.`)) { await post('pwombor', 'tx_delete', { id: r.id }); ok('Hujjat o‘chirildi, qoldiq qaytarildi'); reload(); } }, 'danger') },
   ], rows, { empty: 'Operatsiyalar yo‘q' }));
 });
 route('pw/transactions/:type', (el, t) => ROUTE_FN['pw/transactions'](el, t));
@@ -502,7 +541,7 @@ route('pw/warehouses', async (el) => {
   el.append(table([
     { t: 'Nomi', k: 'name' }, { t: 'Kodi', r: (r) => h('span', { class: 'mono' }, r.code) },
     { t: 'Mahsulotlar', cls: 'num', k: 'products' }, { t: 'Qiymati', cls: 'num', r: (r) => money(r.value) },
-    { t: '', cls: 'act', r: (r) => [btn('✏️', () => form(r)), btn('🗑', async () => { if (await ask(`"${r.name}" ombori o‘chirilsinmi? Undagi barcha qoldiqlar ham o‘chadi!`)) { await PW('/warehouses.php?id=' + r.id, { method: 'DELETE' }); ok('O‘chirildi'); reload(); } }, 'danger')] },
+    { t: '', cls: 'act', r: (r) => [btn(icon('edit', 16), () => form(r)), btn(icon('trash', 16), async () => { if (await ask(`"${r.name}" ombori o‘chirilsinmi? Undagi barcha qoldiqlar ham o‘chadi!`)) { await PW('/warehouses.php?id=' + r.id, { method: 'DELETE' }); ok('O‘chirildi'); reload(); } }, 'danger')] },
   ], rows));
 });
 
@@ -531,9 +570,9 @@ route('pw/categories', async (el) => {
     h('button', { class: 'btn', onclick: () => add() }, '+ Bo‘lim'), h('button', { class: 'btn primary', onclick: () => add(sections[0]?.id || '') }, '+ Kategoriya'));
   const orphan = cats.filter((c) => c.parentId && !cats.some((s) => s.id === c.parentId));
   el.append(h('div', { class: 'grid g3' }, sections.map((s) => h('div', { class: 'card card-pad' },
-    h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h('h3', { style: { margin: 0, flex: 1 } }, s.name), btn('+', () => add(s.id)), btn('🗑', () => del(s), 'danger')),
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h('h3', { style: { margin: 0, flex: 1 } }, s.name), btn('+', () => add(s.id)), btn(icon('trash', 16), () => del(s), 'danger')),
     h('div', { class: 'sep' }),
-    cats.filter((c) => c.parentId === s.id).map((c) => h('div', { style: { display: 'flex', alignItems: 'center', padding: '4px 0' } }, h('span', { style: { flex: 1 } }, '• ' + c.name), btn('✕', () => del(c), 'danger'))),
+    cats.filter((c) => c.parentId === s.id).map((c) => h('div', { style: { display: 'flex', alignItems: 'center', padding: '4px 0' } }, h('span', { style: { flex: 1 } }, '• ' + c.name), btn(icon('x', 16), () => del(c), 'danger'))),
     cats.some((c) => c.parentId === s.id) ? null : h('div', { class: 'muted small' }, 'Kategoriya yo‘q')))));
   if (!sections.length) el.append(h('div', { class: 'card empty' }, 'Bo‘limlar yo‘q'));
   if (orphan.length) el.append(h('p', { class: 'muted' }, 'Bo‘limsiz: ', orphan.map((c) => c.name).join(', ')));
@@ -553,7 +592,7 @@ route('pw/suppliers', async (el) => {
   el.append(table([
     { t: 'Nomi', k: 'name' }, { t: 'Telefon', k: 'phone' }, { t: 'Buyurtmalar', cls: 'num', k: 'orders' },
     { t: 'Qarz', cls: 'num', r: (r) => money(r.debt) }, { t: 'Holat', r: (r) => badge(r.status, r.status === 'Faol' ? 'ok' : 'warn') },
-    { t: '', cls: 'act', r: (r) => [btn('✏️', () => form(r)), btn('🗑', async () => { if (await ask(`"${r.name}" o‘chirilsinmi?`)) { await PW('/suppliers.php?id=' + r.id, { method: 'DELETE' }); ok('O‘chirildi'); reload(); } }, 'danger')] },
+    { t: '', cls: 'act', r: (r) => [btn(icon('edit', 16), () => form(r)), btn(icon('trash', 16), async () => { if (await ask(`"${r.name}" o‘chirilsinmi?`)) { await PW('/suppliers.php?id=' + r.id, { method: 'DELETE' }); ok('O‘chirildi'); reload(); } }, 'danger')] },
   ], rows));
 });
 
@@ -573,8 +612,8 @@ route('pw/users', async (el) => {
     { t: 'Yaratilgan', r: (r) => dt(r.created_at) }, { t: 'Oxirgi kirish', r: (r) => dt(r.last_login) },
     { t: '', cls: 'act', r: (r) => [
       btn(r.is_active ? 'Bloklash' : 'Faollashtirish', async () => { await post('pwombor', 'user_update', { id: r.id, is_active: !r.is_active }); ok(); reload(); }, r.is_active ? 'danger' : 'ok'),
-      btn('🔑 Parol', () => formModal({ title: `${r.username} — yangi parol`, fields: [{ name: 'password', label: 'Yangi parol', type: 'password' }], onSubmit: async (v) => { await post('pwombor', 'user_password', { id: r.id, password: v.password }); ok('Parol o‘zgartirildi'); } })),
-      btn('🗑', async () => { if (await ask(`${r.username} o‘chirilsinmi?`)) { await post('pwombor', 'user_delete', { id: r.id }); ok('O‘chirildi'); reload(); } }, 'danger'),
+      btn('Parol', () => formModal({ title: `${r.username} — yangi parol`, fields: [{ name: 'password', label: 'Yangi parol', type: 'password' }], onSubmit: async (v) => { await post('pwombor', 'user_password', { id: r.id, password: v.password }); ok('Parol o‘zgartirildi'); } })),
+      btn(icon('trash', 16), async () => { if (await ask(`${r.username} o‘chirilsinmi?`)) { await post('pwombor', 'user_delete', { id: r.id }); ok('O‘chirildi'); reload(); } }, 'danger'),
     ] },
   ], rows));
 });
@@ -599,7 +638,7 @@ route('qarz/clients', async (el) => {
   let q = '', filter = 'debt';
   pageHead(el, 'Qarz bot — mijozlar', 'Telegram Business orqali yozilgan qarzlar',
     h('button', { class: 'btn', onclick: () => formModal({
-      title: '📢 Barcha qarzdorlarga eslatma',
+      title: 'Barcha qarzdorlarga eslatma',
       intro: 'Har bir qarzdorga botdagi bilan bir xil formatda (har bir ochiq qarz + jami summa + karta raqami) xabar yuboriladi.',
       fields: [{ name: 'except_hours', label: 'Oxirgi necha soat ichida qarz olganlarni o‘tkazib yuborish', type: 'number', default: 0, hint: '0 — hammaga yuboriladi' }],
       submit: 'Yuborish',
@@ -607,7 +646,7 @@ route('qarz/clients', async (el) => {
         const r = await post('qarz', 'notify_all', { except_hours: Number(v.except_hours) || 0 });
         toast(`Yuborildi: ${r.sent}, yuborilmadi: ${r.failed}, o‘tkazildi: ${r.skipped}`, r.failed ? 'err' : 'ok');
       },
-    }) }, '📢 Hammaga eslatma'));
+    }) }, 'Hammaga eslatma'));
   el.append(h('div', { class: 'grid g4 mb' },
     stat('Jami ochiq qarz', money(ov.total_debt), `${ov.open_orders} ta yozuv`), stat('Qarzdorlar', ov.debtors, `jami mijozlar: ${ov.clients}`),
     stat('Bugun berildi', money(ov.today_given.sum), `${ov.today_given.count} ta`), stat('Bugun to‘landi', money(ov.today_paid.sum), `${ov.today_paid.count} ta`)));
@@ -637,22 +676,22 @@ route('qarz/client/:id', async (el, id) => {
   const c = d.client;
   const act = (a, body, msg) => async () => { await post('qarz', a, body); ok(msg); reload(); };
   pageHead(el, c.name, [c.username ? '@' + c.username : null, 'ID ' + c.id, c.phone].filter(Boolean).join(' · '),
-    h('a', { class: 'btn', href: '#/qarz/clients' }, '← Ro‘yxat'),
+    h('a', { class: 'btn', href: '#/qarz/clients' }, icon('back', 16), 'Ro‘yxat'),
     h('a', { class: 'btn', href: 'tg://user?id=' + c.id }, 'Telegram'));
   el.append(h('div', { class: 'grid g3 mb' }, stat('Jami berilgan', money(d.summary.given)), stat('To‘langan', money(d.summary.paid)), stat('Qolgan qarz', money(d.summary.debt))));
   el.append(h('div', { class: 'card card-pad mb' }, h('div', { class: 'actions' },
-    h('button', { class: 'btn primary', onclick: () => formModal({ title: 'Qarz qo‘shish', fields: [{ name: 'amount', label: 'Summa (so‘m)', type: 'number' }], onSubmit: async (v) => { await post('qarz', 'order_add', { user_id: c.id, amount: v.amount }); ok('Qarz qo‘shildi'); reload(); } }) }, '➕ Qarz qo‘shish'),
+    h('button', { class: 'btn primary', onclick: () => formModal({ title: 'Qarz qo‘shish', fields: [{ name: 'amount', label: 'Summa (so‘m)', type: 'number' }], onSubmit: async (v) => { await post('qarz', 'order_add', { user_id: c.id, amount: v.amount }); ok('Qarz qo‘shildi'); reload(); } }) }, 'Qarz qo‘shish'),
     h('button', { class: 'btn', disabled: d.summary.debt <= 0, onclick: () => formModal({
-      title: '✂️ Summa bo‘yicha ayirish', intro: `Joriy qarz: ${money(d.summary.debt)}. Summa eng eski qarzdan boshlab ayiriladi (FIFO).`,
+      title: 'Summa bo‘yicha ayirish', intro: `Joriy qarz: ${money(d.summary.debt)}. Summa eng eski qarzdan boshlab ayiriladi (FIFO).`,
       fields: [{ name: 'amount', label: 'Mijoz bergan summa', type: 'number' }, { name: 'notify', label: 'Mijozga "Siz bergansiz / Qolgan qarz" xabarini yuborish', type: 'checkbox', default: true }],
       onSubmit: async (v) => { const r = await post('qarz', 'reduce', { user_id: c.id, amount: v.amount, notify: v.notify }); ok(`Ayirildi. Qoldi: ${money(r.after)}` + (r.sent === false ? ' (xabar yuborilmadi)' : '')); reload(); },
-    }) }, '✂️ Summa ayirish'),
-    h('button', { class: 'btn ok', disabled: d.summary.debt <= 0, onclick: async () => { if (await ask('Barcha ochiq qarzlar TO‘LANGAN deb yopilsinmi? (statistikaga kiradi)', { danger: false })) await act('close_all', { user_id: c.id }, 'Hammasi yopildi')(); } }, '✅ Hammasi to‘landi'),
-    h('button', { class: 'btn danger', disabled: d.summary.debt <= 0, onclick: async () => { if (await ask('Barcha ochiq qarzlar statistikaga kiritilmasdan O‘CHIRILSINmi?')) await act('void_all', { user_id: c.id }, 'O‘chirildi')(); } }, '🗑 Hammasini o‘chirish'),
-    h('button', { class: 'btn', disabled: d.summary.debt <= 0, onclick: async (e) => { e.target.disabled = true; try { await post('qarz', 'notify', { user_id: c.id }); ok('Eslatma yuborildi'); } catch (er) { fail(er); } e.target.disabled = false; } }, '📢 Eslatma yuborish'),
-    h('button', { class: 'btn', onclick: () => formModal({ title: 'Mijozga xabar', fields: [{ name: 'text', label: 'Matn', type: 'textarea' }], submit: 'Yuborish', onSubmit: async (v) => { await post('qarz', 'send_message', { user_id: c.id, text: v.text }); ok('Yuborildi'); } }) }, '✉️ Xabar yozish'),
-    h('button', { class: 'btn', onclick: () => formModal({ title: 'Mijoz ma’lumotlari', values: { alias: c.alias || '', phone: c.phone || '' }, fields: [{ name: 'alias', label: 'Kalit so‘z (alias)', hint: 'Ro‘yxatda shu nom ko‘rinadi' }, { name: 'phone', label: 'Telefon' }], onSubmit: async (v) => { await post('qarz', 'client_update', { id: c.id, ...v }); ok(); reload(); } }) }, '✏️ Tahrirlash'),
-    d.undo_id ? h('button', { class: 'btn', onclick: async () => { if (await ask('Oxirgi "summa ayirish" amali bekor qilinsinmi?', { danger: false })) await act('undo_adjustment', { id: d.undo_id }, 'Qaytarildi')(); } }, '↩️ Oxirgi ayirishni qaytarish') : null)));
+    }) }, 'Summa ayirish'),
+    h('button', { class: 'btn ok', disabled: d.summary.debt <= 0, onclick: async () => { if (await ask('Barcha ochiq qarzlar TO‘LANGAN deb yopilsinmi? (statistikaga kiradi)', { danger: false })) await act('close_all', { user_id: c.id }, 'Hammasi yopildi')(); } }, 'Hammasi to‘landi'),
+    h('button', { class: 'btn danger', disabled: d.summary.debt <= 0, onclick: async () => { if (await ask('Barcha ochiq qarzlar statistikaga kiritilmasdan O‘CHIRILSINmi?')) await act('void_all', { user_id: c.id }, 'O‘chirildi')(); } }, 'Hammasini o‘chirish'),
+    h('button', { class: 'btn', disabled: d.summary.debt <= 0, onclick: async (e) => { e.target.disabled = true; try { await post('qarz', 'notify', { user_id: c.id }); ok('Eslatma yuborildi'); } catch (er) { fail(er); } e.target.disabled = false; } }, 'Eslatma yuborish'),
+    h('button', { class: 'btn', onclick: () => formModal({ title: 'Mijozga xabar', fields: [{ name: 'text', label: 'Matn', type: 'textarea' }], submit: 'Yuborish', onSubmit: async (v) => { await post('qarz', 'send_message', { user_id: c.id, text: v.text }); ok('Yuborildi'); } }) }, 'Xabar yozish'),
+    h('button', { class: 'btn', onclick: () => formModal({ title: 'Mijoz ma’lumotlari', values: { alias: c.alias || '', phone: c.phone || '' }, fields: [{ name: 'alias', label: 'Kalit so‘z (alias)', hint: 'Ro‘yxatda shu nom ko‘rinadi' }, { name: 'phone', label: 'Telefon' }], onSubmit: async (v) => { await post('qarz', 'client_update', { id: c.id, ...v }); ok(); reload(); } }) }, 'Tahrirlash'),
+    d.undo_id ? h('button', { class: 'btn', onclick: async () => { if (await ask('Oxirgi "summa ayirish" amali bekor qilinsinmi?', { danger: false })) await act('undo_adjustment', { id: d.undo_id }, 'Qaytarildi')(); } }, 'Oxirgi ayirishni qaytarish') : null)));
   el.append(h('h3', null, 'Qarz yozuvlari'), table([
     { t: '#', r: (o) => h('span', { class: 'muted' }, o.id) },
     { t: 'Sana', r: (o) => dt(o.created_at) },
@@ -661,10 +700,10 @@ route('qarz/client/:id', async (el, id) => {
     { t: 'Yopilgan', r: (o) => dt(o.closed_at) },
     { t: 'Manba', r: (o) => h('span', { class: 'small muted' }, o.sticker_id ? 'stiker' : (Number(o.chek_message_id) ? 'matn/chek' : 'panel')) },
     { t: '', cls: 'act', r: (o) => o.status === 'open' ? [
-      btn('✏️', () => formModal({ title: 'Summani o‘zgartirish', values: { amount: o.amount }, fields: [{ name: 'amount', label: 'Qolgan summa', type: 'number' }], onSubmit: async (v) => { await post('qarz', 'order_edit', { id: o.id, amount: v.amount }); ok(); reload(); } })),
-      btn('✅ To‘landi', act('order_close', { id: o.id }, 'Yopildi'), 'ok'),
-      btn('🗑', async () => { if (await ask('Bu qarz statistikasiz o‘chirilsinmi?')) await act('order_void', { id: o.id }, 'O‘chirildi')(); }, 'danger'),
-    ] : btn('↺ Qayta ochish', async () => { if (await ask('Yozuv yana OCHIQ qarzga aylantirilsinmi?', { danger: false })) await act('order_reopen', { id: o.id }, 'Qayta ochildi')(); }) },
+      btn(icon('edit', 16), () => formModal({ title: 'Summani o‘zgartirish', values: { amount: o.amount }, fields: [{ name: 'amount', label: 'Qolgan summa', type: 'number' }], onSubmit: async (v) => { await post('qarz', 'order_edit', { id: o.id, amount: v.amount }); ok(); reload(); } })),
+      btn('To‘landi', act('order_close', { id: o.id }, 'Yopildi'), 'ok'),
+      btn(icon('trash', 16), async () => { if (await ask('Bu qarz statistikasiz o‘chirilsinmi?')) await act('order_void', { id: o.id }, 'O‘chirildi')(); }, 'danger'),
+    ] : btn('Qayta ochish', async () => { if (await ask('Yozuv yana OCHIQ qarzga aylantirilsinmi?', { danger: false })) await act('order_reopen', { id: o.id }, 'Qayta ochildi')(); }) },
   ], d.orders, { empty: 'Qarz yozuvlari yo‘q' }));
   if (d.adjustments.length) {
     el.append(h('h3', { class: 'mt' }, 'Ayirishlar tarixi'), table([
@@ -685,8 +724,8 @@ route('qarz/payments', async (el, st = 'pending') => {
       h('div', { class: 'mt' }, 'Joriy qarz: ', h('b', null, money(p.debt))),
       h('div', { class: 'mt' }, badge({ pending: 'Kutilmoqda', confirmed: 'Tasdiqlangan', cancelled: 'Bekor qilingan' }[p.status], { pending: 'warn', confirmed: 'ok', cancelled: 'bad' }[p.status])),
       p.status === 'pending' ? h('div', { class: 'actions mt' },
-        btn('✅ Tasdiqlash', async () => { if (!(await ask(`${p.name}ning barcha ochiq qarzlari (${money(p.debt)}) yopilsinmi?`, { danger: false }))) return; const r = await post('qarz', 'payment_confirm', { id: p.id }); ok(`${r.closed} ta qarz yopildi` + (r.sent ? '' : ' (mijozga xabar yuborilmadi)')); refreshBadges(); reload(); }, 'ok'),
-        btn('❌ Bekor qilish', async () => { if (!(await ask('Chek bekor qilinsinmi? Qarz o‘zgarmaydi.'))) return; await post('qarz', 'payment_cancel', { id: p.id }); ok('Bekor qilindi'); refreshBadges(); reload(); }, 'danger'),
+        btn('Tasdiqlash', async () => { if (!(await ask(`${p.name}ning barcha ochiq qarzlari (${money(p.debt)}) yopilsinmi?`, { danger: false }))) return; const r = await post('qarz', 'payment_confirm', { id: p.id }); ok(`${r.closed} ta qarz yopildi` + (r.sent ? '' : ' (mijozga xabar yuborilmadi)')); refreshBadges(); reload(); }, 'ok'),
+        btn('Bekor qilish', async () => { if (!(await ask('Chek bekor qilinsinmi? Qarz o‘zgarmaydi.'))) return; await post('qarz', 'payment_cancel', { id: p.id }); ok('Bekor qilindi'); refreshBadges(); reload(); }, 'danger'),
         h('a', { class: 'btn sm', href: '#/qarz/client/' + p.user_id }, 'Mijoz')) : h('div', { class: 'actions mt' }, h('a', { class: 'btn sm', href: '#/qarz/client/' + p.user_id }, 'Mijoz')))))));
 });
 route('qarz/payments/:st', (el, st) => ROUTE_FN['qarz/payments'](el, st));
@@ -746,14 +785,14 @@ route('qarz/templates', async (el) => {
     { t: 'Turi', r: (s) => s.type === 'debt' ? badge('Qarz', 'warn') : badge('To‘lov', 'ok') },
     { t: 'Summa', cls: 'num', r: (s) => s.amount !== null ? money(s.amount) : '—' }, { t: 'Izoh', r: (s) => s.title || '—' }, { t: 'Qo‘shilgan', r: (s) => dt(s.created_at) },
     { t: '', cls: 'act', r: (s) => [
-      btn('✏️', () => formModal({ title: 'Stiker', values: { amount: s.amount ?? '', title: s.title ?? '' }, fields: [...(s.type === 'debt' ? [{ name: 'amount', label: 'Summa', type: 'number' }] : []), { name: 'title', label: 'Izoh' }], onSubmit: async (v) => { await post('qarz', 'sticker_update', { id: s.id, ...v }); ok(); reload(); } })),
-      btn('🗑', async () => { if (await ask('Stiker o‘chirilsinmi?')) { await post('qarz', 'sticker_delete', { id: s.id }); ok('O‘chirildi'); reload(); } }, 'danger'),
+      btn(icon('edit', 16), () => formModal({ title: 'Stiker', values: { amount: s.amount ?? '', title: s.title ?? '' }, fields: [...(s.type === 'debt' ? [{ name: 'amount', label: 'Summa', type: 'number' }] : []), { name: 'title', label: 'Izoh' }], onSubmit: async (v) => { await post('qarz', 'sticker_update', { id: s.id, ...v }); ok(); reload(); } })),
+      btn(icon('trash', 16), async () => { if (await ask('Stiker o‘chirilsinmi?')) { await post('qarz', 'sticker_delete', { id: s.id }); ok('O‘chirildi'); reload(); } }, 'danger'),
     ] },
   ], stickers, { empty: 'Stikerlar yo‘q — botga admin sifatida "Stiker qo‘shish" orqali qo‘shing' }));
   el.append(h('div', { class: 'page-head mt' }, h('h3', { style: { margin: 0 } }, 'Matn shablonlari'), h('button', { class: 'btn primary', onclick: () => tplForm() }, '+ Shablon')), table([
     { t: 'Turi', r: (s) => s.type === 'debt' ? badge('Qarz', 'warn') : badge('To‘lov', 'ok') }, { t: 'Ibora', r: (s) => h('code', null, s.phrase) },
     { t: 'Summa', cls: 'num', r: (s) => s.amount !== null ? money(s.amount) : badge('/summa — dinamik', 'info') },
-    { t: '', cls: 'act', r: (s) => [btn('✏️', () => tplForm(s)), btn('🗑', async () => { if (await ask('Shablon o‘chirilsinmi?')) { await post('qarz', 'template_delete', { id: s.id }); ok('O‘chirildi'); reload(); } }, 'danger')] },
+    { t: '', cls: 'act', r: (s) => [btn(icon('edit', 16), () => tplForm(s)), btn(icon('trash', 16), async () => { if (await ask('Shablon o‘chirilsinmi?')) { await post('qarz', 'template_delete', { id: s.id }); ok('O‘chirildi'); reload(); } }, 'danger')] },
   ], templates, { empty: 'Shablonlar yo‘q' }));
 });
 
@@ -776,193 +815,7 @@ route('qarz/settings', async (el) => {
       'Oxirgi xato', s.webhook_error ? h('span', { style: { color: 'var(--bad)' } }, s.webhook_error) : '—',
       'Business ulanish', s.business_connected ? badge('Bor', 'ok') : badge('Yo‘q', 'warn')))));
   el.append(h('div', { class: 'page-head mt' }, h('h3', { style: { margin: 0 } }, 'Xatolar logi (Qarz/logs/error.log)'),
-    h('div', { class: 'actions' }, btn('↻', loadLog), btn('Tozalash', async () => { if (await ask('Log fayli tozalansinmi?')) { await post('qarz', 'logs_clear'); loadLog(); } }, 'danger'))), logBox);
-  loadLog().catch(fail);
-});
-
-/* =====================================================================
- *  KINO BOT
- * ===================================================================== */
-route('kino/films', async (el) => {
-  let q = '';
-  const list = h('div', null, spinner());
-  const load = async () => {
-    const rows = await get('kino', 'films', { q });
-    list.innerHTML = '';
-    list.append(table([
-      { t: '', r: (f) => f.rasm ? h('img', { class: 'thumb', src: photoUrl('kino', f.rasm), loading: 'lazy', onerror: (e) => { e.target.style.visibility = 'hidden'; } }) : h('div', { class: 'thumb' }) },
-      { t: 'ID', r: (f) => h('b', { class: 'mono' }, f.id) }, { t: 'Nomi', k: 'nomi' },
-      { t: 'Narx', cls: 'num', r: (f) => f.narx > 0 ? money(f.narx) : badge('Tekin', 'ok') },
-      { t: 'Qismlar', cls: 'num', k: 'parts' }, { t: 'Xaridorlar', cls: 'num', k: 'buyers' }, { t: 'Yuklashlar', cls: 'num', k: 'downloads' },
-      { t: 'Qo‘shilgan', r: (f) => f.created || '—' },
-    ], rows, { empty: 'Kinolar yo‘q. Kino botning o‘zida "📥 Kino yuklash" orqali qo‘shiladi.', onRow: (f) => go('kino/film/' + f.id) }));
-  };
-  pageHead(el, 'Kinolar', 'Yangi kino botda ("📥 Kino yuklash") qo‘shiladi — video Telegram’ga yuklanadi. Bu yerda tahrirlash, narx, qismlar va xaridorlarni boshqarasiz.');
-  el.append(h('div', { class: 'toolbar' }, h('input', { class: 'input', placeholder: 'Nomi yoki ID bo‘yicha qidirish…', oninput: debounce((e) => { q = e.target.value.trim(); load().catch(fail); }) })), list);
-  await load();
-});
-
-route('kino/film/:id', async (el, id) => {
-  const f = await get('kino', 'film', { id });
-  pageHead(el, `🎬 ${f.nomi || 'Nomsiz'} (ID ${f.id})`, `${f.parts} qism · ${f.buyers} xaridor · ${f.downloads} yuklash`,
-    h('a', { class: 'btn', href: '#/kino/films' }, '← Ro‘yxat'),
-    btn('🗑 Kinoni o‘chirish', async () => { if (await ask(`"${f.nomi}" va uning BARCHA qismlari o‘chirilsinmi? (kanaldagi post o‘chmaydi)`)) { await post('kino', 'film_delete', { id: f.id }); ok('O‘chirildi'); go('kino/films'); } }, 'danger'));
-  const nomi = h('input', { class: 'input', value: f.nomi });
-  const narx = h('input', { class: 'input', type: 'number', value: f.narx });
-  const rasm = h('input', { class: 'input mono', value: f.rasm, placeholder: 'Telegram file_id' });
-  el.append(h('div', { class: 'grid g2 mb' },
-    h('div', { class: 'card card-pad photo-card' },
-      f.rasm ? h('img', { src: photoUrl('kino', f.rasm), onclick: (e) => window.open(e.target.src, '_blank'), onerror: (e) => { e.target.style.visibility = 'hidden'; } }) : h('div', { class: 'thumb lg' }),
-      h('div', { style: { flex: 1 } },
-        h('div', { class: 'field mb' }, h('label', null, 'Nomi'), nomi),
-        h('div', { class: 'field mb' }, h('label', null, 'Narx (so‘m, 0 = tekin)'), narx),
-        h('div', { class: 'field mb' }, h('label', null, 'Poster (rasm file_id)'), rasm),
-        btn('Saqlash', async () => { await post('kino', 'film_update', { id: f.id, nomi: nomi.value, narx: narx.value, rasm: rasm.value }); ok(); reload(); }, 'primary'))),
-    (() => {
-      const inp = h('input', { class: 'input', placeholder: 'Foydalanuvchi ID' });
-      return h('div', { class: 'card card-pad' }, h('h3', null, `Xaridorlar (${f.buyers_list.length})`),
-        h('p', { class: 'small muted' }, 'Bu ro‘yxatdagilar pullik kinoni to‘lovsiz ko‘ra oladi.'),
-        h('div', { class: 'toolbar' }, inp, btn('+ Qo‘shish', async () => { await post('kino', 'buyer_add', { id: f.id, user_id: inp.value.trim() }); ok('Qo‘shildi'); reload(); }, 'primary')),
-        h('div', { class: 'pill-row' }, f.buyers_list.length ? f.buyers_list.map((b) => h('span', { class: 'badge' }, tgUser(b), h('button', { class: 'btn ghost sm', style: { padding: '0 2px' }, title: 'Olib tashlash', onclick: async () => { if (await ask(`${b} xaridorlardan olib tashlansinmi?`)) { await post('kino', 'buyer_remove', { id: f.id, user_id: b }); reload(); } } }, '✕'))) : h('span', { class: 'muted small' }, 'Hali xaridor yo‘q')));
-    })()));
-  const partForm = (p = {}) => formModal({
-    title: p.part ? `${p.part}-qism` : 'Yangi qism', values: p, wide: true,
-    fields: [
-      { name: 'part', label: 'Qism raqami', type: 'number', hint: p.part ? 'O‘zgartirib bo‘lmaydi' : 'Bo‘sh — keyingi raqam' },
-      { name: 'nomi', label: 'Nomi' },
-      { name: 'film', label: 'Video file_id (Telegram)', full: true, hint: 'Videoni botga yuborib, file_id ni oling (yangi qism uchun majburiy)' },
-      { name: 'malumot', label: 'Ma’lumot (tavsif)', type: 'textarea' },
-    ],
-    onSubmit: async (v) => { await post('kino', 'part_save', { id: f.id, ...v, part: p.part || v.part }); ok(); reload(); },
-  });
-  el.append(h('div', { class: 'page-head' }, h('h3', { style: { margin: 0 } }, 'Qismlar'), h('button', { class: 'btn primary', onclick: () => partForm() }, '+ Qism')), table([
-    { t: '#', r: (p) => h('b', null, p.part) }, { t: 'Nomi', k: 'nomi' },
-    { t: 'Ma’lumot', r: (p) => h('span', { class: 'small' }, (p.malumot || '').slice(0, 120) + ((p.malumot || '').length > 120 ? '…' : '')) },
-    { t: 'Video', r: (p) => p.film ? badge('bor', 'ok') : badge('yo‘q', 'bad') },
-    { t: 'Yuklashlar', cls: 'num', k: 'downcount' },
-    { t: '', cls: 'act', r: (p) => [btn('✏️', () => partForm(p)), btn('🗑', async () => { if (await ask(`${p.part}-qism o‘chirilsinmi?`)) { await post('kino', 'part_delete', { id: f.id, part: p.part }); ok('O‘chirildi'); reload(); } }, 'danger')] },
-  ], f.parts_list, { empty: 'Qismlar yo‘q' }));
-});
-
-route('kino/payments', async (el) => {
-  const d = await get('kino', 'payments');
-  pageHead(el, 'Kino to‘lovlari', 'Chek rasmlari Telegram’da adminlarga yuborilgan. Bu yerdan ham tasdiqlash/rad etish mumkin — tasdiqlansa kino foydalanuvchiga avtomatik yuboriladi.');
-  el.append(table([
-    { t: 'Foydalanuvchi', r: (p) => tgUser(p.user_id) }, { t: 'Kino', r: (p) => h('a', { href: '#/kino/film/' + p.kino_id }, `${p.kino || '?'} (ID ${p.kino_id})`) },
-    { t: 'Summa', cls: 'num', r: (p) => money(p.narx) }, { t: 'Vaqt', k: 'time' },
-    { t: 'Holat', r: (p) => p.owned ? badge('Allaqachon xaridor', 'ok') : badge('Kutilmoqda', 'warn') },
-    { t: '', cls: 'act', r: (p) => [
-      btn('✅ Tasdiqlash', async () => { const r = await post('kino', 'payment_ok', { user_id: p.user_id, kino_id: p.kino_id }); ok('Tasdiqlandi' + (r.sent ? ', kino yuborildi' : ' (xabar yetib bormadi)')); refreshBadges(); reload(); }, 'ok'),
-      btn('❌ Rad etish', async () => { if (await ask('To‘lov rad etilsinmi?')) { await post('kino', 'payment_no', { user_id: p.user_id, kino_id: p.kino_id }); ok('Rad etildi'); refreshBadges(); reload(); } }, 'danger'),
-    ] },
-  ], d.pending, { empty: 'Kutilayotgan to‘lovlar yo‘q' }));
-  el.append(h('h3', { class: 'mt' }, 'To‘lovlar jurnali'), h('div', { class: 'logbox' }, d.log || 'Bo‘sh'));
-});
-
-route('kino/users', async (el) => {
-  let q = '', page = 1;
-  const list = h('div', null, spinner());
-  const load = async () => {
-    const d = await get('kino', 'users', { q, page });
-    const pages = Math.max(1, Math.ceil(d.total / d.per_page));
-    list.innerHTML = '';
-    list.append(h('div', { class: 'muted small mb' }, `Jami: ${num(d.total)} ta`), table([
-      { t: 'ID', r: (u) => tgUser(u.id) }, { t: 'Qo‘shilgan', r: (u) => u.joined || '—' }, { t: 'Xaridlar', cls: 'num', k: 'purchases' },
-      { t: 'Holat', r: (u) => [u.admin ? badge('Admin', 'info') : null, ' ', u.blocked ? badge('Bloklangan', 'bad') : badge('Faol', 'ok')] },
-      { t: '', cls: 'act', r: (u) => [
-        btn('✉️', () => formModal({ title: `${u.id} ga xabar`, fields: [{ name: 'text', label: 'Matn', type: 'textarea' }], submit: 'Yuborish', onSubmit: async (v) => { await post('kino', 'send', { user_id: u.id, text: v.text }); ok('Yuborildi'); } })),
-        u.blocked ? btn('Blokdan chiqarish', async () => { await post('kino', 'unblock', { user_id: u.id }); ok(); load(); }, 'ok') : btn('Bloklash', async () => { if (await ask(`${u.id} bloklansinmi?`)) { await post('kino', 'block', { user_id: u.id }); ok(); load(); } }, 'danger'),
-      ] },
-    ], d.rows, { empty: 'Foydalanuvchi topilmadi' }),
-    pages > 1 ? h('div', { class: 'toolbar mt' }, btn('←', () => { if (page > 1) { page--; load(); } }), h('span', null, `${page} / ${pages}`), btn('→', () => { if (page < pages) { page++; load(); } })) : null);
-  };
-  pageHead(el, 'Kino bot foydalanuvchilari');
-  el.append(h('div', { class: 'toolbar' }, h('input', { class: 'input', placeholder: 'ID bo‘yicha qidirish', oninput: debounce((e) => { q = e.target.value.trim(); page = 1; load().catch(fail); }) })), list);
-  await load();
-});
-
-route('kino/channels', async (el) => {
-  const c = await get('kino', 'channels');
-  const pub = listEditor(c.public, '@kanal_username');
-  const links = listEditor(c.links, 'https://t.me/...');
-  const kinoCh = h('input', { class: 'input', value: c.kino_ch, placeholder: '@kino_kanal' });
-  const secBox = h('div', { class: 'list-edit' });
-  const addSec = (s = {}) => {
-    const row = h('div', { class: 'row' }, h('input', { class: 'input', value: s.link || '', placeholder: 'Taklif havolasi https://t.me/+...' }), h('input', { class: 'input mono', value: s.id || '', placeholder: '-100…', style: { maxWidth: '180px' } }), h('button', { class: 'btn sm danger', onclick: () => row.remove() }, '✕'));
-    secBox.insertBefore(row, secAdd);
-  };
-  const secAdd = h('button', { class: 'btn sm', onclick: () => addSec() }, '+ Qo‘shish');
-  secBox.append(secAdd);
-  (c.secret.length ? c.secret : [{}]).forEach(addSec);
-  pageHead(el, 'Majburiy kanallar', 'Foydalanuvchi botdan foydalanishdan oldin obuna bo‘lishi kerak bo‘lgan kanallar. Bot kanalda ADMIN bo‘lishi shart.');
-  el.append(h('div', { class: 'grid g2' },
-    h('div', { class: 'card card-pad' }, h('h3', null, '1. Ommaviy kanallar'), h('p', { class: 'small muted' }, 'Obuna tekshiriladi (channel.txt).'), pub),
-    h('div', { class: 'card card-pad' }, h('h3', null, '2. Maxfiy (yopiq) kanallar'), h('p', { class: 'small muted' }, 'Taklif havolasi + kanal ID (channel2.txt). Qo‘shilish so‘rovlari bot orqali kuzatiladi.'), secBox),
-    h('div', { class: 'card card-pad' }, h('h3', null, '3. Oddiy havolalar'), h('p', { class: 'small muted' }, 'Tekshirilmaydi, faqat tugma sifatida chiqadi (channel3.txt).'), links),
-    h('div', { class: 'card card-pad' }, h('h3', null, 'Kino kanali'), h('p', { class: 'small muted' }, 'Yangi kinolar shu kanalga joylanadi (kino_ch.txt).'), kinoCh)));
-  el.append(h('div', { class: 'mt' }, btn('Saqlash', async () => {
-    const secret = [...secBox.querySelectorAll('.row')].map((r) => { const [a, b] = r.querySelectorAll('input'); return { link: a.value.trim(), id: b.value.trim() }; });
-    await post('kino', 'channels_save', { public: pub.getValues(), secret, links: links.getValues(), kino_ch: kinoCh.value.trim() });
-    ok(); reload();
-  }, 'primary')));
-});
-
-route('kino/broadcast', async (el) => {
-  const ov = await get('kino', 'overview');
-  const text = h('textarea', { class: 'input', rows: 8, placeholder: 'Xabar matni…' });
-  const html = h('input', { type: 'checkbox' });
-  const prog = h('div', { style: { width: '0%' } });
-  const info = h('div', { class: 'small muted mt' });
-  let stop = false;
-  const start = h('button', { class: 'btn primary' }, '📤 Yuborishni boshlash');
-  const stopBtn = h('button', { class: 'btn danger', style: { display: 'none' }, onclick: () => { stop = true; } }, '⏹ To‘xtatish');
-  start.onclick = async () => {
-    if (!text.value.trim()) return fail('Matn bo‘sh');
-    if (!(await ask(`Xabar ${num(ov.users - ov.blocked)} ta foydalanuvchiga yuborilsinmi?`, { danger: false }))) return;
-    stop = false; start.disabled = true; stopBtn.style.display = '';
-    let offset = 0, sent = 0, failed = 0;
-    try {
-      for (;;) {
-        const r = await post('kino', 'broadcast', { text: text.value, html: html.checked, offset });
-        sent += r.sent; failed += r.failed; offset = r.next;
-        prog.style.width = (r.total ? (offset / r.total) * 100 : 100) + '%';
-        info.textContent = `Yuborildi: ${sent} · Yetib bormadi: ${failed} · ${offset}/${r.total}`;
-        if (r.done || stop) break;
-      }
-      ok(stop ? 'To‘xtatildi' : 'Tugadi');
-    } catch (e) { fail(e); }
-    start.disabled = false; stopBtn.style.display = 'none';
-  };
-  pageHead(el, 'Xabar yuborish (Kino bot)', `Barcha foydalanuvchilarga (${num(ov.users)} ta, bloklanganlardan tashqari)`);
-  el.append(h('div', { class: 'card card-pad', style: { maxWidth: '760px' } },
-    h('div', { class: 'field mb' }, h('label', null, 'Matn'), text),
-    h('label', { class: 'check mb' }, html, 'HTML formatlash (<b>, <i>, <a href>)'),
-    h('div', { class: 'actions mb' }, start, stopBtn), h('div', { class: 'progress' }, prog), info));
-});
-
-route('kino/settings', async (el) => {
-  const [s, a] = await Promise.all([get('kino', 'settings'), get('kino', 'admins')]);
-  const status = h('select', { class: 'input', value: s.status }, h('option', { value: 'on' }, '✅ Yoqilgan'), h('option', { value: 'off' }, '⛔ O‘chirilgan (faqat adminlar ishlata oladi)'));
-  const card = h('input', { class: 'input', value: s.card });
-  const owner = h('input', { class: 'input', value: s.owner });
-  const admins = listEditor(a.admins, 'Telegram ID');
-  const logBox = h('div', { class: 'logbox' }, 'Yuklanmoqda…');
-  const loadLog = async () => { const r = await get('kino', 'logs'); logBox.textContent = r.text || 'Log bo‘sh'; logBox.scrollTop = logBox.scrollHeight; };
-  pageHead(el, 'Kino bot sozlamalari');
-  el.append(h('div', { class: 'grid g2' },
-    h('div', { class: 'card card-pad' }, h('h3', null, 'Asosiy'),
-      h('div', { class: 'field mb' }, h('label', null, 'Bot holati'), status),
-      h('div', { class: 'field mb' }, h('label', null, 'To‘lov kartasi'), card),
-      h('div', { class: 'field mb' }, h('label', null, 'Karta egasi'), owner),
-      btn('Saqlash', async () => { await post('kino', 'settings', { status: status.value, card: card.value, owner: owner.value }); ok(); }, 'primary')),
-    h('div', { class: 'card card-pad' }, h('h3', null, 'Adminlar'), h('p', { class: 'small muted' }, 'Asosiy admin: ', tgUser(a.main || '—'), ' (kodda yozilgan, o‘zgarmaydi)'), admins,
-      h('div', { class: 'mt' }, btn('Adminlarni saqlash', async () => { await post('kino', 'admins_save', { admins: admins.getValues() }); ok(); }, 'primary'))),
-    h('div', { class: 'card card-pad' }, h('h3', null, 'Bot ma’lumoti'), h('div', { class: 'kv-table' },
-      'Bot', s.bot_username ? h('a', { href: 'https://t.me/' + s.bot_username, target: '_blank' }, '@' + s.bot_username) : badge('Javob bermadi', 'bad'),
-      'Webhook', s.webhook_url ? h('span', { class: 'small mono' }, s.webhook_url) : badge('O‘rnatilmagan', 'bad'),
-      'Oxirgi xato', s.webhook_error ? h('span', { style: { color: 'var(--bad)' } }, s.webhook_error) : '—'))));
-  el.append(h('div', { class: 'page-head mt' }, h('h3', { style: { margin: 0 } }, 'Bot logi (Test/log.txt)'),
-    h('div', { class: 'actions' }, btn('↻', loadLog), btn('Tozalash', async () => { if (await ask('Log tozalansinmi?')) { await post('kino', 'logs_clear'); loadLog(); } }, 'danger'))), logBox);
+    h('div', { class: 'actions' }, btn(icon('refresh', 16), loadLog), btn('Tozalash', async () => { if (await ask('Log fayli tozalansinmi?')) { await post('qarz', 'logs_clear'); loadLog(); } }, 'danger'))), logBox);
   loadLog().catch(fail);
 });
 
@@ -995,8 +848,8 @@ route('hl/products', async (el, cat = 'all') => {
       { name: 'price50', label: '50% chegirma narxi', type: 'number' },
       { name: 'sortOrder', label: 'Tartib raqami', type: 'number', hint: 'Kichigi birinchi chiqadi' },
       { name: 'image', label: 'Rasm', full: true, hint: '/images/assets/... (kalkulator saytidagi) yoki to‘liq https:// havola' },
-      { name: 'likes', label: '👍 Like', type: 'number' },
-      { name: 'unlikes', label: '👎 Unlike', type: 'number' },
+      { name: 'likes', label: 'Like', type: 'number' },
+      { name: 'unlikes', label: 'Unlike', type: 'number' },
       { name: 'isActive', label: 'Kalkulatorda ko‘rinsin', type: 'checkbox' },
     ],
     onSubmit: async (v) => { await post('herbalife', 'product_save', { id: p.id, ...v }); ok(); reload(); },
@@ -1033,15 +886,15 @@ route('hl/products', async (el, cat = 'all') => {
       { t: '25%', cls: 'num', r: (p) => num(p.price25) }, { t: '35%', cls: 'num', r: (p) => num(p.price35) },
       { t: '42%', cls: 'num', r: (p) => num(p.price42) }, { t: '50%', cls: 'num', r: (p) => num(p.price50) },
       { t: 'Holat', r: (p) => h('button', { class: 'btn sm ' + (p.isActive ? 'ok' : ''), onclick: async () => { await post('herbalife', 'product_toggle', { id: p.id }); reload(); } }, p.isActive ? 'Ko‘rinadi' : 'Yashirin') },
-      { t: '', cls: 'act', r: (p) => [btn('✏️', () => form(p)), btn('🗑', async () => { if (await ask(`"${p.name}" o‘chirilsinmi?`)) { await post('herbalife', 'product_delete', { id: p.id }); ok('O‘chirildi'); reload(); } }, 'danger')] },
+      { t: '', cls: 'act', r: (p) => [btn(icon('edit', 16), () => form(p)), btn(icon('trash', 16), async () => { if (await ask(`"${p.name}" o‘chirilsinmi?`)) { await post('herbalife', 'product_delete', { id: p.id }); ok('O‘chirildi'); reload(); } }, 'danger')] },
     ], f, { empty: 'Mahsulot yo‘q' }));
   };
   pageHead(el, 'Herbalife — mahsulotlar va narxlar', 'O‘zgarishlar kalkulator saytida ~1 daqiqada ko‘rinadi',
-    h('button', { class: 'btn', onclick: seed }, rows.length ? '⟲ Standart ro‘yxatni qayta import' : '⬇️ Standart ro‘yxatni import qilish'),
-    h('button', { class: 'btn', onclick: bulk, disabled: !rows.length }, '％ Narxlarni o‘zgartirish'),
+    h('button', { class: 'btn', onclick: seed }, rows.length ? 'Standart ro‘yxatni qayta import' : 'Standart ro‘yxatni import qilish'),
+    h('button', { class: 'btn', onclick: bulk, disabled: !rows.length }, 'Narxlarni o‘zgartirish'),
     h('button', { class: 'btn primary', onclick: () => form() }, '+ Mahsulot'));
   if (!rows.length) el.append(h('div', { class: 'card card-pad mb' }, badge('Bo‘sh', 'warn'), ' Baza hali bo‘sh. "Standart ro‘yxatni import qilish" tugmasini bosing — kalkulatordagi hozirgi 35 ta mahsulot va yangiliklar bazaga yoziladi. Bo‘sh bo‘lsa ham kalkulator eski (ichki) ro‘yxat bilan ishlayveradi.'));
-  if (!HL_SITE) el.append(h('div', { class: 'card card-pad mb small' }, 'ℹ️ Rasmlarni ko‘rish uchun ', h('a', { href: '#/hl/settings' }, 'Sozlamalar'), 'da kalkulator sayti manzilini kiriting.'));
+  if (!HL_SITE) el.append(h('div', { class: 'card card-pad mb small' }, 'Rasmlarni ko‘rish uchun ', h('a', { href: '#/hl/settings' }, 'Sozlamalar'), 'da kalkulator sayti manzilini kiriting.'));
   el.append(tabs([['all', `Hammasi (${rows.length})`], ...HL_CATS.map(([k, l]) => [k, `${l} (${rows.filter((r) => r.category === k).length})`])], cat, (k) => go('hl/products/' + k)),
     h('div', { class: 'toolbar' }, h('input', { class: 'input', placeholder: 'Qidirish…', oninput: debounce((e) => { q = e.target.value; draw(); }, 150) })), list);
   draw();
@@ -1056,7 +909,7 @@ route('hl/news', async (el) => {
       { name: 'title', label: 'Sarlavha', full: true },
       { name: 'date', label: 'Sana (matn)', placeholder: '5-Iyun, 2026' },
       { name: 'category', label: 'Kategoriya', placeholder: 'Yangiliklar' },
-      { name: 'image', label: 'Rasm', hint: 'Emoji (🥗) yoki https:// rasm havolasi' },
+      { name: 'image', label: 'Rasm', hint: 'Belgi yoki https:// rasm havolasi' },
       { name: 'sortOrder', label: 'Tartib (kichigi birinchi)', type: 'number' },
       { name: 'description', label: 'Qisqa tavsif', type: 'textarea', rows: 3 },
       { name: 'content', label: 'To‘liq matn', type: 'textarea', rows: 10 },
@@ -1067,11 +920,11 @@ route('hl/news', async (el) => {
   });
   pageHead(el, 'Herbalife — yangiliklar', 'Kalkulatordagi "Yangiliklar" sahifasi. Birinchi (tartibi eng kichik) yangilik katta qilib ko‘rsatiladi.', h('button', { class: 'btn primary', onclick: () => form() }, '+ Yangilik'));
   el.append(table([
-    { t: '#', k: 'sortOrder' }, { t: '', r: (n) => /^https?:/.test(n.image) ? h('img', { class: 'thumb', src: n.image }) : h('span', { style: { fontSize: '24px' } }, n.image) },
+    { t: '#', k: 'sortOrder' }, { t: '', r: (n) => /^https?:/.test(n.image) ? h('img', { class: 'thumb', src: n.image }) : '' },
     { t: 'Sarlavha', r: (n) => h('div', null, h('b', null, n.title), h('div', { class: 'small muted' }, (n.description || '').slice(0, 110))) },
     { t: 'Kategoriya', k: 'category' }, { t: 'Sana', k: 'date' },
     { t: 'Holat', r: (n) => n.isActive ? badge('Ko‘rinadi', 'ok') : badge('Yashirin') },
-    { t: '', cls: 'act', r: (n) => [btn('✏️', () => form(n)), btn('🗑', async () => { if (await ask('Yangilik o‘chirilsinmi?')) { await post('herbalife', 'news_delete', { id: n.id }); ok('O‘chirildi'); reload(); } }, 'danger')] },
+    { t: '', cls: 'act', r: (n) => [btn(icon('edit', 16), () => form(n)), btn(icon('trash', 16), async () => { if (await ask('Yangilik o‘chirilsinmi?')) { await post('herbalife', 'news_delete', { id: n.id }); ok('O‘chirildi'); reload(); } }, 'danger')] },
   ], rows, { empty: 'Yangiliklar yo‘q (Mahsulotlar sahifasidagi import tugmasi yangiliklarni ham qo‘shadi)' }));
 });
 
@@ -1084,7 +937,7 @@ route('hl/settings', async (el) => {
     h('div', { class: 'card card-pad' }, h('h3', null, 'Kalkulator sayti'),
       h('div', { class: 'field mb' }, h('label', null, 'Sayt manzili (Vercel)'), site, h('div', { class: 'hint' }, 'Panelda mahsulot rasmlarini ko‘rsatish uchun kerak.')),
       h('div', { class: 'actions' }, btn('Saqlash', async () => { await post('herbalife', 'settings', { site_url: site.value.trim() }); HL_SITE = null; ok(); }, 'primary'),
-        s.site_url ? h('a', { class: 'btn sm', href: s.site_url, target: '_blank' }, 'Saytni ochish ↗') : null)),
+        s.site_url ? h('a', { class: 'btn sm', href: s.site_url, target: '_blank' }, 'Saytni ochish') : null)),
     h('div', { class: 'card card-pad' }, h('h3', null, 'Ommaviy API (kalkulator shu yerdan o‘qiydi)'),
       h('div', { class: 'kv-table small' },
         'Mahsulotlar', h('a', { href: apiBase + 'products.php', target: '_blank', class: 'mono' }, apiBase + 'products.php'),
@@ -1098,22 +951,26 @@ route('hl/settings', async (el) => {
 route('system', async (el) => {
   const s = await get('system', 'health');
   const block = (title, d, extra) => h('div', { class: 'card card-pad' },
-    h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h('h3', { style: { margin: 0, flex: 1 } }, title), d.ok ? badge('OK', 'ok') : badge('Xato', 'bad')),
-    d.ok ? h('div', { class: 'kv-table small mt' }, Object.entries(extra(d)).flatMap(([k, v]) => [h('span', null, k), h('span', null, v)])) : h('p', { class: 'small', style: { color: 'var(--bad)' } }, d.error));
+    h('div', { class: 'row-head' }, h('h3', null, title), d.ok ? badge('OK', 'ok') : badge('Xato', 'bad')),
+    d.ok ? h('div', { class: 'kv-table small' }, Object.entries(extra(d)).flatMap(([k, v]) => [h('span', null, k), h('span', null, v)])) : h('p', { class: 'small', style: { color: 'var(--bad)' } }, d.error));
   const tbl = (t) => Object.entries(t || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
-  pageHead(el, 'Tizim holati', `PHP ${s.php} · cURL ${s.curl ? 'bor' : 'YO‘Q'} · server vaqti ${s.time}`, h('button', { class: 'btn', onclick: reload }, '↻ Tekshirish'));
-  el.append(h('div', { class: 'grid g2' },
-    block('📦 PW Ombor', s.pwombor, (d) => ({ 'Config': d.path, 'Jadvallar': tbl(d.tables) })),
-    block('💰 Qarz bot', s.qarz, (d) => ({ 'Papka': d.path, 'Bot token': d.token ? 'bor' : 'YO‘Q', 'Jadvallar': tbl(d.tables) })),
-    block('🎬 Kino bot', s.kino, (d) => ({ 'Papka': d.path, 'Bot token': d.token ? 'bor' : 'YO‘Q', 'Yozish huquqi': d.writable ? 'bor' : 'YO‘Q (fayl huquqlarini tekshiring)', 'Kinolar': d.films })),
-    block('🧮 Herbalife', s.herbalife, (d) => ({ 'Baza': d.database, 'Mahsulotlar': d.products, 'Yangiliklar': d.news }))));
-  el.append(h('h3', { class: 'mt' }, 'Mening hisobim'), h('div', { class: 'card card-pad', style: { maxWidth: '520px' } },
-    h('p', { class: 'muted small', style: { marginTop: 0 } }, `Siz: ${USER?.username}. Parol PW Ombor bilan umumiy.`),
-    btn('🔑 Parolni o‘zgartirish', () => formModal({
+  pageHead(el, 'Tizim holati', `PHP ${s.php} · cURL ${s.curl ? 'bor' : 'YO‘Q'} · ${s.time}`, h('button', { class: 'btn icon-only', onclick: reload, title: 'Tekshirish' }, icon('refresh')));
+  el.append(h('div', { class: 'grid g3' },
+    block('PW Ombor', s.pwombor, (d) => ({ 'Config': d.path, 'Jadvallar': tbl(d.tables) })),
+    block('Qarz bot', s.qarz, (d) => ({ 'Papka': d.path, 'Bot token': d.token ? 'bor' : 'YO‘Q', 'Jadvallar': tbl(d.tables) })),
+    block('Herbalife', s.herbalife, (d) => ({ 'Baza': d.database, 'Mahsulotlar': d.products, 'Yangiliklar': d.news }))));
+});
+
+route('account', async (el) => {
+  pageHead(el, 'Hisob', `Siz: ${USER?.username || ''}. Parol PW Ombor bilan umumiy.`);
+  el.append(h('div', { class: 'card list-card' },
+    h('button', { class: 'list-item', onclick: () => formModal({
       title: 'Parolni o‘zgartirish',
-      fields: [{ name: 'old_password', label: 'Joriy parol', type: 'password' }, { name: 'new_password', label: 'Yangi parol (kamida 6 belgi)', type: 'password' }, { name: 'confirm', label: 'Yangi parolni takrorlang', type: 'password' }],
+      fields: [{ name: 'old_password', label: 'Joriy parol', type: 'password', full: true }, { name: 'new_password', label: 'Yangi parol (kamida 6 belgi)', type: 'password', full: true }, { name: 'confirm', label: 'Yangi parolni takrorlang', type: 'password', full: true }],
       onSubmit: async (v) => { if (v.new_password !== v.confirm) throw new Error('Parollar mos emas'); await post('auth', 'change_password', v); ok('Parol o‘zgartirildi. Boshqa qurilmalardagi sessiyalar yopildi.'); },
-    }), 'primary')));
+    }) }, icon('user'), h('span', null, 'Parolni o‘zgartirish')),
+    h('a', { class: 'list-item', href: '#/system' }, icon('grid'), h('span', null, 'Tizim holati')),
+    h('button', { class: 'list-item danger', onclick: () => logout() }, icon('logout'), h('span', null, 'Chiqish'))));
 });
 
 /* =====================================================================

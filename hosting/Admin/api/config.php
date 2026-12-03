@@ -6,7 +6,6 @@
  * o'z config fayllaridan avtomatik o'qiladi:
  *   - PW Ombor:  PWombor/api/config.php   (DB_HOST, DB_NAME, DB_USER, DB_PASS)
  *   - Qarz bot:  Qarz/config.php          (BOT_TOKEN, DB_*)
- *   - Kino bot:  Test/kino.php            (API_KEY)
  *
  * Agar papkalar boshqa joyda bo'lsa — faqat yo'llarni o'zgartiring.
  * Shaxsiy o'zgarishlar uchun shu papkada `config.local.php` yaratib,
@@ -18,8 +17,6 @@ return [
     // Loyihalar joylashuvi (hosting ildiziga nisbatan)
     'pwombor_config' => $root . '/PWombor/api/config.php',
     'qarz_dir'       => $root . '/Qarz',
-    'kino_dir'       => $root . '/Test',
-    'kino_file'      => 'kino.php',
 
     // Herbalife kalkulator jadvallari qaysi bazada turadi:
     //   null  -> PW Ombor bazasida (hl_ prefiksli jadvallar) — qo'shimcha baza yaratish shart emas
