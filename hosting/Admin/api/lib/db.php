@@ -101,6 +101,7 @@ function hl_db(): PDO
             ? make_pdo($c['host'] ?? 'localhost', $c['name'], $c['user'] ?? '', $c['pass'] ?? '')
             : pw_db();
         hl_ensure_schema($pdo);
+        hl_autoseed($pdo);
     }
     return $pdo;
 }
@@ -146,6 +147,55 @@ function hl_ensure_schema(PDO $pdo): void
         setting_key VARCHAR(80) NOT NULL PRIMARY KEY,
         setting_value TEXT
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+function hl_insert_product(PDO $pdo, array $p): void
+{
+    $pdo->prepare('INSERT INTO hl_products (category, name, vp, recommended_price, price25, price35, price42, price50, likes, unlikes, image, sort_order, is_active)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([
+            in_array($p['category'] ?? '', ['mahsulotlar', 'kosmetika', 'boshqa'], true) ? $p['category'] : 'mahsulotlar',
+            $p['name'], (float)($p['vp'] ?? 0), (float)($p['recommendedPrice'] ?? 0),
+            (float)($p['price25'] ?? 0), (float)($p['price35'] ?? 0), (float)($p['price42'] ?? 0), (float)($p['price50'] ?? 0),
+            (int)($p['likes'] ?? 0), (int)($p['unlikes'] ?? 0), (string)($p['image'] ?? ''),
+            (int)($p['sortOrder'] ?? 0), isset($p['isActive']) ? ($p['isActive'] ? 1 : 0) : 1,
+        ]);
+}
+
+function hl_insert_news(PDO $pdo, array $n): void
+{
+    $pdo->prepare('INSERT INTO hl_news (title, date_label, description, content, image, category, slug, sort_order, is_active) VALUES (?,?,?,?,?,?,?,?,?)')
+        ->execute([
+            $n['title'], (string)($n['date'] ?? ''), (string)($n['description'] ?? ''), (string)($n['content'] ?? ''),
+            (string)($n['image'] ?? ''), (string)($n['category'] ?? ''), (string)($n['slug'] ?? ''),
+            (int)($n['sortOrder'] ?? 0), isset($n['isActive']) ? ($n['isActive'] ? 1 : 0) : 1,
+        ]);
+}
+
+/**
+ * Birinchi ishga tushishda kalkulatordagi haqiqiy mahsulot va yangiliklarni bazaga yozadi
+ * (bir marta: keyin admin hammasini o'chirsa ham qayta yozilmaydi).
+ */
+function hl_autoseed(PDO $pdo): void
+{
+    $pdo->exec("INSERT IGNORE INTO hl_settings (setting_key, setting_value) VALUES ('site_url', 'https://pwherba.vercel.app')");
+    $lock = $pdo->exec("INSERT IGNORE INTO hl_settings (setting_key, setting_value) VALUES ('seeded', NOW())");
+    if ($lock !== 1) return;
+    $pc = (int)$pdo->query('SELECT COUNT(*) FROM hl_products')->fetchColumn();
+    $nc = (int)$pdo->query('SELECT COUNT(*) FROM hl_news')->fetchColumn();
+    if ($pc > 0 || $nc > 0) return;
+    $data = json_decode((string)@file_get_contents(dirname(__DIR__) . '/data/herbalife_seed.json'), true);
+    if (!is_array($data)) { $pdo->exec("DELETE FROM hl_settings WHERE setting_key = 'seeded'"); return; }
+    $pdo->beginTransaction();
+    try {
+        foreach ($data['products'] ?? [] as $p) hl_insert_product($pdo, $p);
+        foreach ($data['news'] ?? [] as $n) hl_insert_news($pdo, $n);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->exec("DELETE FROM hl_settings WHERE setting_key = 'seeded'");
+        throw $e;
+    }
 }
 
 /** Herbalife mahsulot qatorini kalkulator kutgan (TypeScript) shaklga o'giradi */

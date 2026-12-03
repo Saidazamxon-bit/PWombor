@@ -405,7 +405,7 @@ route('dashboard', async (el) => {
     sysCard({
       ic: 'leaf', title: 'Herbalife', link: 'hl/products', res: hl,
       rows: (d) => [...Object.entries(d.by_category || {}).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), `${v.active} / ${v.total}`]), ['Yangilangan', dt(d.last_update)]],
-      extra: (d) => d.products ? null : h('div', { class: 'small' }, badge('Bo‘sh', 'warn'), ' Mahsulotlar sahifasidan standart ro‘yxatni import qiling.'),
+      extra: (d) => d.products ? null : h('div', { class: 'small' }, badge('Bo‘sh', 'warn'), ' Mahsulot qo‘shilmagan.'),
     })));
 
   if (low.status === 'fulfilled' && low.value.length) {
@@ -824,7 +824,7 @@ route('qarz/settings', async (el) => {
 const HL_CATS = [['mahsulotlar', 'Mahsulotlar'], ['kosmetika', 'Kosmetika'], ['boshqa', 'Boshqa']];
 let HL_SITE = null;
 async function hlSite() {
-  if (HL_SITE === null) { try { HL_SITE = (await get('herbalife', 'settings')).site_url || ''; } catch { HL_SITE = ''; } }
+  if (HL_SITE === null) { try { HL_SITE = (await get('herbalife', 'settings')).site_url || 'https://pwherba.vercel.app'; } catch { HL_SITE = ''; } }
   return HL_SITE;
 }
 const hlImg = (src) => !src ? '' : /^https?:\/\//.test(src) ? src : (src.startsWith('/') && HL_SITE ? HL_SITE + src : '');
@@ -892,8 +892,6 @@ route('hl/products', async (el, cat = 'all') => {
     h('button', { class: 'btn', onclick: seed }, rows.length ? 'Standart ro‘yxatni qayta import' : 'Standart ro‘yxatni import qilish'),
     h('button', { class: 'btn', onclick: bulk, disabled: !rows.length }, 'Narxlarni o‘zgartirish'),
     h('button', { class: 'btn primary', onclick: () => form() }, '+ Mahsulot'));
-  if (!rows.length) el.append(h('div', { class: 'card card-pad mb' }, badge('Bo‘sh', 'warn'), ' Baza hali bo‘sh. "Standart ro‘yxatni import qilish" tugmasini bosing — kalkulatordagi hozirgi 35 ta mahsulot va yangiliklar bazaga yoziladi. Bo‘sh bo‘lsa ham kalkulator eski (ichki) ro‘yxat bilan ishlayveradi.'));
-  if (!HL_SITE) el.append(h('div', { class: 'card card-pad mb small' }, 'Rasmlarni ko‘rish uchun ', h('a', { href: '#/hl/settings' }, 'Sozlamalar'), 'da kalkulator sayti manzilini kiriting.'));
   el.append(tabs([['all', `Hammasi (${rows.length})`], ...HL_CATS.map(([k, l]) => [k, `${l} (${rows.filter((r) => r.category === k).length})`])], cat, (k) => go('hl/products/' + k)),
     h('div', { class: 'toolbar' }, h('input', { class: 'input', placeholder: 'Qidirish…', oninput: debounce((e) => { q = e.target.value; draw(); }, 150) })), list);
   draw();

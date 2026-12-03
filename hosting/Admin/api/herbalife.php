@@ -31,29 +31,6 @@ function hl_setting(PDO $pdo, string $k, string $def = ''): string
     return $v === false ? $def : (string)$v;
 }
 
-function hl_insert_product(PDO $pdo, array $p): void
-{
-    $pdo->prepare('INSERT INTO hl_products (category, name, vp, recommended_price, price25, price35, price42, price50, likes, unlikes, image, sort_order, is_active)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-        ->execute([
-            in_array($p['category'] ?? '', HL_CATS, true) ? $p['category'] : 'mahsulotlar',
-            $p['name'], (float)($p['vp'] ?? 0), (float)($p['recommendedPrice'] ?? 0),
-            (float)($p['price25'] ?? 0), (float)($p['price35'] ?? 0), (float)($p['price42'] ?? 0), (float)($p['price50'] ?? 0),
-            (int)($p['likes'] ?? 0), (int)($p['unlikes'] ?? 0), (string)($p['image'] ?? ''),
-            (int)($p['sortOrder'] ?? 0), isset($p['isActive']) ? ($p['isActive'] ? 1 : 0) : 1,
-        ]);
-}
-
-function hl_insert_news(PDO $pdo, array $n): void
-{
-    $pdo->prepare('INSERT INTO hl_news (title, date_label, description, content, image, category, slug, sort_order, is_active) VALUES (?,?,?,?,?,?,?,?,?)')
-        ->execute([
-            $n['title'], (string)($n['date'] ?? ''), (string)($n['description'] ?? ''), (string)($n['content'] ?? ''),
-            (string)($n['image'] ?? ''), (string)($n['category'] ?? ''), (string)($n['slug'] ?? ''),
-            (int)($n['sortOrder'] ?? 0), isset($n['isActive']) ? ($n['isActive'] ? 1 : 0) : 1,
-        ]);
-}
-
 switch ($act) {
 
 case 'overview': {
