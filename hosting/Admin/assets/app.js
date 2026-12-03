@@ -930,7 +930,7 @@ route('hl/news', async (el) => {
 route('hl/settings', async (el) => {
   const s = await get('herbalife', 'settings');
   const site = h('input', { class: 'input', value: s.site_url, placeholder: 'https://herbalife-kalkulator.vercel.app' });
-  const apiBase = new URL('../Herbalife/api/', location.href).href;
+  const apiBase = new URL('../../Herbalife/api/', new URL(CFG.api.replace(/\/?$/, '/'), location.href)).href;
   pageHead(el, 'Herbalife kalkulator sozlamalari');
   el.append(h('div', { class: 'grid g2' },
     h('div', { class: 'card card-pad' }, h('h3', null, 'Kalkulator sayti'),
